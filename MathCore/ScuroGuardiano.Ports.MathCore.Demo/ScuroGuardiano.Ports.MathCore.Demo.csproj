@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Wasmtime.Dotnet itself is not annotated for trimming/AOT (it reflects over typed function
+         signatures). With the int-only signatures this library uses, the AOT build works. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3053</WarningsNotAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../ScuroGuardiano.Ports.MathCore/ScuroGuardiano.Ports.MathCore.csproj" />
+  </ItemGroup>
+
+</Project>

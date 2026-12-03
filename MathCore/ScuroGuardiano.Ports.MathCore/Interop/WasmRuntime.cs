@@ -1,0 +1,80 @@
+using Wasmtime;
+
+namespace ScuroGuardiano.Ports.MathCore.Interop;
+
+/// <summary>
+/// Process-wide Wasmtime state: one <see cref="Engine"/>, the compiled module (compiling it is
+/// the expensive part, so it happens once) and the epoch ticker that drives timeouts.
+/// </summary>
+internal static class WasmRuntime
+{
+    internal const string ResourceName = "ScuroGuardiano.Ports.MathCore.math_core_wasi.wasm";
+
+    /// <summary>Must match <c>ABI_VERSION</c> in <c>native/src/lib.rs</c>.</summary>
+    internal const int AbiVersion = 1;
+
+    /// <summary>How often the engine's epoch is incremented while a timeout is in use.</summary>
+    internal static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(10);
+
+    private static readonly Lazy<(Engine Engine, Module Module)> s_runtime =
+        new(Create, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    private static readonly Lock s_tickerLock = new();
+    private static Timer? s_ticker;
+    private static int s_tickerUsers;
+
+    internal static Engine Engine => s_runtime.Value.Engine;
+
+    internal static Module Module => s_runtime.Value.Module;
+
+    private static (Engine, Module) Create()
+    {
+        // Epoch interruption is cheap (a load + compare at loop headers and function entries) and
+        // makes timeouts possible without fuel metering.
+        var config = new Config()
+            .WithEpochInterruption(true)
+            .WithOptimizationLevel(OptimizationLevel.Speed);
+        var engine = new Engine(config);
+        try
+        {
+            using var wasm = typeof(WasmRuntime).Assembly.GetManifestResourceStream(ResourceName)
+                ?? throw new InvalidOperationException($"Embedded resource '{ResourceName}' is missing.");
+            var module = Module.FromStream(engine, "math_core_wasi", wasm);
+            return (engine, module);
+        }
+        catch
+        {
+            engine.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Number of epoch ticks that cover <paramref name="timeout"/> (+1 for the partial tick in progress).</summary>
+    internal static ulong TicksFor(TimeSpan timeout) => (ulong)Math.Ceiling(timeout / TickInterval) + 1;
+
+    /// <summary>Starts the epoch ticker if this is its first user.</summary>
+    internal static void AcquireTicker()
+    {
+        lock (s_tickerLock)
+        {
+            if (s_tickerUsers++ == 0)
+            {
+                var engine = Engine;
+                s_ticker = new Timer(static e => ((Engine)e!).IncrementEpoch(), engine, TickInterval, TickInterval);
+            }
+        }
+    }
+
+    /// <summary>Stops the epoch ticker when its last user goes away.</summary>
+    internal static void ReleaseTicker()
+    {
+        lock (s_tickerLock)
+        {
+            if (--s_tickerUsers == 0)
+            {
+                s_ticker?.Dispose();
+                s_ticker = null;
+            }
+        }
+    }
+}

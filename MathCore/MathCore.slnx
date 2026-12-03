@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="ScuroGuardiano.Ports.MathCore/ScuroGuardiano.Ports.MathCore.csproj" />
+  <Project Path="ScuroGuardiano.Ports.MathCore.Tests/ScuroGuardiano.Ports.MathCore.Tests.csproj" />
+  <Project Path="ScuroGuardiano.Ports.MathCore.Demo/ScuroGuardiano.Ports.MathCore.Demo.csproj" />
+</Solution>
