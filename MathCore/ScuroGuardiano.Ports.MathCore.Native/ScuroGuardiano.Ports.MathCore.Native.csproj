@@ -14,7 +14,7 @@
     <None Include="../LICENSE" Pack="true" PackagePath="" />
     <None Include="../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" />
     <None Include="../README.md" Pack="true" PackagePath="" />
-    <Compile Include="../Shared/*.cs" LinkBase="Shared" />
+    <Compile Include="../Shared/**/*.cs" LinkBase="Shared" />
   </ItemGroup>
 
   <!--

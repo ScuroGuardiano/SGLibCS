@@ -137,6 +137,8 @@ public abstract class OptionsTests<TEngine>
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Indentation.Spaces(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => TEngine.Create(new() { MaxExpansions = -1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TEngine.Create(new() { PrettyPrint = (PrettyPrint)42 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TEngine.Create(new() { UnicodeSubstitution = (UnicodeSubstitution)42 }));
         Assert.Throws<ArgumentException>(() => TEngine.Create(new() { Macros = [new(null!, "x")] }));
     }
 }

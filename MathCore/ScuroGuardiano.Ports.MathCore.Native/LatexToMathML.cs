@@ -87,7 +87,7 @@ public sealed class LatexToMathML : ILatexToMathML
             return [];
         }
 
-        var status = (NativeStatus)NativeMethods.ConvertAll(_handle, json.WrittenSpan, (nuint)json.WrittenCount, out var result);
+        var status = (NativeStatus)NativeMethods.ConvertAll(_handle, json, (nuint)json.Length, out var result);
         return status == NativeStatus.Ok
             ? JsonContract.ParseOutcomes(result!, count)
             : throw Failure(status, result);

@@ -88,9 +88,14 @@ public sealed class NativeEngineTests
         var running = 0;
         var maxRunning = 0;
         var latex = string.Concat(Enumerable.Repeat(@"\frac{a}{b} + \sqrt{x^2} ", 400));
+        var workers = Math.Max(2, Environment.ProcessorCount);
 
-        await Task.WhenAll(Enumerable.Range(0, Environment.ProcessorCount * 2).Select(_ => Task.Run(() =>
+        // Dedicated threads (LongRunning) released together: thread pool tasks could queue behind
+        // other tests and run one after another, which made this check flaky.
+        using var start = new Barrier(workers);
+        await Task.WhenAll(Enumerable.Range(0, workers).Select(_ => Task.Factory.StartNew(() =>
         {
+            start.SignalAndWait(TestContext.Current.CancellationToken);
             for (var i = 0; i < 20; i++)
             {
                 var now = Interlocked.Increment(ref running);
@@ -98,7 +103,7 @@ public sealed class NativeEngineTests
                 Assert.EndsWith("</math>", converter.Convert(latex).MathML, StringComparison.Ordinal);
                 Interlocked.Decrement(ref running);
             }
-        })));
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
 
         // Not a timing guarantee, but with a global lock this could never exceed 1.
         if (Environment.ProcessorCount > 1)

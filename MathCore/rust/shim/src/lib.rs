@@ -83,8 +83,16 @@ pub struct ConfigDto {
     pub indent_spaces: u32,
     pub max_expansions: Option<u32>,
     pub id_prefix: String,
-    /// Custom macros as `[name, definition]` pairs, e.g. `["RR", "\\mathbb{R}"]`.
-    pub macros: Vec<(String, String)>,
+    /// Custom macros, e.g. `{"name": "RR", "definition": "\\mathbb{R}"}`.
+    pub macros: Vec<MacroDto>,
+}
+
+/// A custom macro: `\name` expands to `definition`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MacroDto {
+    pub name: String,
+    pub definition: String,
 }
 
 impl Default for ConfigDto {
@@ -108,7 +116,7 @@ impl Default for ConfigDto {
 }
 
 impl ConfigDto {
-    fn into_parts(self) -> (MathCoreConfig, Vec<(String, String)>) {
+    fn into_parts(self) -> (MathCoreConfig, Vec<MacroDto>) {
         let mut css_classes = CssClassNames::default();
         if let Some(class) = self.unknown_command_css_class {
             css_classes.unknown_command = class.into();
@@ -134,10 +142,7 @@ impl ConfigDto {
             } else {
                 Indentation::Spaces(self.indent_spaces as usize)
             },
-            max_expansions: self
-                .max_expansions
-                .map(MaxExpansions)
-                .unwrap_or_default(),
+            max_expansions: self.max_expansions.map(MaxExpansions).unwrap_or_default(),
             id_prefix: self.id_prefix,
             ..Default::default()
         };
@@ -250,7 +255,10 @@ pub fn may_define_macros(input: &[u8]) -> bool {
 /// Builds a converter from a parsed configuration.
 pub fn build_converter(dto: ConfigDto) -> Result<LatexToMathML, Reply> {
     let (config, macros) = dto.into_parts();
-    let names: Vec<String> = macros.iter().map(|(n, _)| n.clone()).collect();
+    let (names, macros): (Vec<String>, Vec<(String, String)>) = macros
+        .into_iter()
+        .map(|m| (m.name.clone(), (m.name, m.definition)))
+        .unzip();
     LatexToMathML::new(config, macros).map_err(|(err, index, definition)| {
         let error = latex_error_json(&err, &definition, MathDisplay::Inline);
         let json = MacroErrorJson {
@@ -262,7 +270,6 @@ pub fn build_converter(dto: ConfigDto) -> Result<LatexToMathML, Reply> {
         (Status::MacroError, to_json(&json), 0)
     })
 }
-
 
 fn display_of(flags: u32) -> MathDisplay {
     if flags & FLAG_BLOCK != 0 {
@@ -294,7 +301,11 @@ pub fn convert_local(conv: &LatexToMathML, latex: &[u8], flags: u32) -> Reply {
         return invalid("input is not valid UTF-8");
     };
     let display = display_of(flags);
-    reply_of(conv.convert_with_local_state(latex, display), latex, display)
+    reply_of(
+        conv.convert_with_local_state(latex, display),
+        latex,
+        display,
+    )
 }
 
 /// Converts a single snippet with the converter's persistent global state (`&mut self`).
@@ -303,7 +314,11 @@ pub fn convert_global(conv: &mut LatexToMathML, latex: &[u8], flags: u32) -> Rep
         return invalid("input is not valid UTF-8");
     };
     let display = display_of(flags);
-    reply_of(conv.convert_with_global_state(latex, display), latex, display)
+    reply_of(
+        conv.convert_with_global_state(latex, display),
+        latex,
+        display,
+    )
 }
 
 /// Converts a single snippet, dispatching on [`FLAG_GLOBAL_STATE`].
@@ -409,7 +424,10 @@ mod tests {
     #[test]
     fn rejects_invalid_utf8_and_unknown_config_fields() {
         let c = conv("{}");
-        assert_eq!(convert_local(&c, &[0xff, 0xfe], 0).0, Status::InvalidArgument);
+        assert_eq!(
+            convert_local(&c, &[0xff, 0xfe], 0).0,
+            Status::InvalidArgument
+        );
         let err = new_converter(br#"{"prettyPrnt":"always"}"#).unwrap_err();
         assert_eq!(err.0, Status::InvalidArgument);
     }
@@ -418,7 +436,7 @@ mod tests {
     fn config_options_are_applied() {
         let c = conv(
             r#"{"xmlNamespace":true,"prettyPrint":"always","indentWithTabs":true,
-                "macros":[["RR","\\mathbb{R}"]]}"#,
+                "macros":[{"name":"RR","definition":"\\mathbb{R}"}]}"#,
         );
         let out = ok(convert_local(&c, br"\RR", 0));
         assert!(out.starts_with("<math xmlns=\"http://www.w3.org/1998/Math/MathML\">\n\t"));
@@ -435,13 +453,16 @@ mod tests {
         let utf16: Vec<u16> = input.encode_utf16().collect();
         let start = v["start"].as_u64().unwrap() as usize;
         let end = v["end"].as_u64().unwrap() as usize;
-        assert_eq!(String::from_utf16(&utf16[start..end]).unwrap(), "\\nosuchcmd");
+        assert_eq!(
+            String::from_utf16(&utf16[start..end]).unwrap(),
+            "\\nosuchcmd"
+        );
     }
 
     #[test]
     fn macro_errors_report_index_and_name() {
         let Err((st, payload, _)) =
-            new_converter(br#"{"macros":[["ok","x"],["bad","\\nosuchcmd"]]}"#)
+            new_converter(br#"{"macros":[{"name":"ok","definition":"x"},{"name":"bad","definition":"\\nosuchcmd"}]}"#)
         else {
             panic!("expected a macro error")
         };
@@ -458,7 +479,10 @@ mod tests {
         let a = ok(convert(&mut c, EQ, FLAG_BLOCK | FLAG_GLOBAL_STATE));
         let local = ok(convert(&mut c, EQ, FLAG_BLOCK));
         let b = ok(convert_global(&mut c, EQ, FLAG_BLOCK));
-        assert!(a.contains("(1)") && local.contains("(1)") && b.contains("(2)"), "{a}\n{local}\n{b}");
+        assert!(
+            a.contains("(1)") && local.contains("(1)") && b.contains("(2)"),
+            "{a}\n{local}\n{b}"
+        );
         c.reset_global_state();
         assert!(ok(convert_global(&mut c, EQ, FLAG_BLOCK)).contains("(1)"));
     }
@@ -479,7 +503,12 @@ mod tests {
             br#"[{"latex":"\\eqref{later}"},{"latex":"\\begin{equation}x\\label{later}\\end{equation}","block":true},{"latex":"\\frac{"}]"#,
         ));
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
-        assert!(v[0]["mathml"].as_str().unwrap_or_else(|| panic!("{json}")).contains("(1)"));
+        assert!(
+            v[0]["mathml"]
+                .as_str()
+                .unwrap_or_else(|| panic!("{json}"))
+                .contains("(1)")
+        );
         assert_eq!(v[0]["warnings"], 0);
         assert!(v[2]["error"]["message"].is_string());
     }

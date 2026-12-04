@@ -6,6 +6,8 @@
     <IsTestProject>true</IsTestProject>
     <!-- Test method names use underscores. -->
     <NoWarn>$(NoWarn);CA1707</NoWarn>
+    <!-- Like a NativeAOT app: JSON serialization without a source-generated context throws. -->
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
 
   <ItemGroup>

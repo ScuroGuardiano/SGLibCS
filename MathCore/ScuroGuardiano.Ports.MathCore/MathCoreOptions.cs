@@ -50,6 +50,16 @@ public sealed record MathCoreOptions
     {
         ArgumentNullException.ThrowIfNull(IdPrefix);
         ArgumentNullException.ThrowIfNull(Macros);
+        if (!Enum.IsDefined(PrettyPrint))
+        {
+            throw new ArgumentOutOfRangeException(nameof(PrettyPrint), PrettyPrint, "Unknown PrettyPrint value.");
+        }
+
+        if (!Enum.IsDefined(UnicodeSubstitution))
+        {
+            throw new ArgumentOutOfRangeException(nameof(UnicodeSubstitution), UnicodeSubstitution, "Unknown UnicodeSubstitution value.");
+        }
+
         if (MaxExpansions is { } max)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(max, nameof(MaxExpansions));

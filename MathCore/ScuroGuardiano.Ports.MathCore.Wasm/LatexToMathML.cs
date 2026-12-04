@@ -97,7 +97,7 @@ public sealed class LatexToMathML : ILatexToMathML
 
         var payload = Run(sandbox =>
         {
-            var status = sandbox.ConvertAll(_handle, json.WrittenSpan);
+            var status = sandbox.ConvertAll(_handle, json);
             return Expect(sandbox, status, NativeStatus.Ok).ReadPayloadBytes();
         });
         return JsonContract.ParseOutcomes(payload, count);

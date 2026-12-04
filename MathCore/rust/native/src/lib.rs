@@ -92,7 +92,11 @@ pub const STACK_BASE: usize = 256 * 1024;
 /// Stack reserved per byte of input. Measured worst case in release builds is ~760 B per byte
 /// (nested `{}`: two bytes and ~1.5 KiB per level), which leaves a safety factor of ~2.7.
 /// Unoptimized builds use ~18 times more stack per level.
-pub const STACK_PER_INPUT_BYTE: usize = if cfg!(debug_assertions) { 32 * 1024 } else { 2 * 1024 };
+pub const STACK_PER_INPUT_BYTE: usize = if cfg!(debug_assertions) {
+    32 * 1024
+} else {
+    2 * 1024
+};
 /// Default upper bound for the stack of one call (virtual memory; pages are committed on use).
 pub const DEFAULT_MAX_STACK: usize = 256 * 1024 * 1024;
 
@@ -112,7 +116,9 @@ impl Converter {
     fn stack_for(&self, input: &[u8], global_state: bool) -> usize {
         let amplified = (global_state && self.global_group) || may_define_macros(input);
         let units = if amplified {
-            input.len().saturating_mul(self.max_expansions.saturating_add(1))
+            input
+                .len()
+                .saturating_mul(self.max_expansions.saturating_add(1))
         } else {
             input.len()
         };
@@ -196,11 +202,7 @@ fn guarded(out: *mut *mut c_char, aux: *mut u32, f: impl FnOnce() -> Reply) -> i
 }
 
 fn bad_handle() -> Reply {
-    (
-        Status::InvalidHandle,
-        b"null converter handle".to_vec(),
-        0,
-    )
+    (Status::InvalidHandle, b"null converter handle".to_vec(), 0)
 }
 
 /// # Safety
@@ -237,7 +239,9 @@ pub unsafe extern "C" fn mcn_converter_new(
     message: *mut *mut c_char,
 ) -> i32 {
     if out_handle.is_null() {
-        return guarded(message, ptr::null_mut(), || math_core_shim::invalid("out_handle is null"));
+        return guarded(message, ptr::null_mut(), || {
+            math_core_shim::invalid("out_handle is null")
+        });
     }
     // SAFETY: checked above.
     unsafe { *out_handle = ptr::null_mut() };
@@ -333,7 +337,9 @@ pub unsafe extern "C" fn mcn_convert_all(
         };
         // SAFETY: guaranteed by the caller.
         let input = unsafe { slice(json, len) };
-        on_large_stack(conv.stack_for(input, false), || convert_all(&conv.read(), input))
+        on_large_stack(conv.stack_for(input, false), || {
+            convert_all(&conv.read(), input)
+        })
     })
 }
 
@@ -408,7 +414,10 @@ mod tests {
         if string.is_null() {
             return None;
         }
-        let text = unsafe { CStr::from_ptr(string) }.to_str().unwrap().to_owned();
+        let text = unsafe { CStr::from_ptr(string) }
+            .to_str()
+            .unwrap()
+            .to_owned();
         unsafe { mcn_string_free(string) };
         Some(text)
     }
@@ -417,7 +426,9 @@ mod tests {
         fn new(cfg: &str, max_stack: usize) -> Self {
             let mut h = ptr::null_mut();
             let mut message = ptr::null_mut();
-            let st = unsafe { mcn_converter_new(cfg.as_ptr(), cfg.len(), max_stack, &mut h, &mut message) };
+            let st = unsafe {
+                mcn_converter_new(cfg.as_ptr(), cfg.len(), max_stack, &mut h, &mut message)
+            };
             assert_eq!(st, 0, "{:?}", take(message));
             assert!(message.is_null());
             Self(h)
@@ -427,7 +438,16 @@ mod tests {
             let utf16: Vec<u16> = latex.encode_utf16().collect();
             let mut result = ptr::null_mut();
             let mut warnings = 0;
-            let st = unsafe { mcn_convert(self.0, utf16.as_ptr(), utf16.len(), flags, &mut result, &mut warnings) };
+            let st = unsafe {
+                mcn_convert(
+                    self.0,
+                    utf16.as_ptr(),
+                    utf16.len(),
+                    flags,
+                    &mut result,
+                    &mut warnings,
+                )
+            };
             (st, take(result).unwrap_or_default(), warnings)
         }
 
@@ -467,8 +487,23 @@ mod tests {
         // A lone surrogate becomes U+FFFD, as in the Wasm engine.
         let lone = [u16::from(b'a'), 0xD800, u16::from(b'b')];
         let mut result = ptr::null_mut();
-        let st = unsafe { mcn_convert(h.0, lone.as_ptr(), lone.len(), 0, &mut result, ptr::null_mut()) };
-        assert_eq!((st, take(result).unwrap()), (0, "<math><mi>a</mi><mi>\u{FFFD}</mi><mi>b</mi></math>".to_owned()));
+        let st = unsafe {
+            mcn_convert(
+                h.0,
+                lone.as_ptr(),
+                lone.len(),
+                0,
+                &mut result,
+                ptr::null_mut(),
+            )
+        };
+        assert_eq!(
+            (st, take(result).unwrap()),
+            (
+                0,
+                "<math><mi>a</mi><mi>\u{FFFD}</mi><mi>b</mi></math>".to_owned()
+            )
+        );
         // A NUL is part of the input (explicit length), so math-core rejects it like everywhere else.
         let (st, err, _) = h.convert("a\0b", 0);
         assert_eq!(st, Status::LatexError as i32);
@@ -477,7 +512,7 @@ mod tests {
 
     #[test]
     fn macro_error_from_constructor() {
-        let cfg = r#"{"macros":[["bad","\\nosuchcmd"]]}"#;
+        let cfg = r#"{"macros":[{"name":"bad","definition":"\\nosuchcmd"}]}"#;
         let mut h = ptr::null_mut();
         let mut message = ptr::null_mut();
         let st = unsafe { mcn_converter_new(cfg.as_ptr(), cfg.len(), 0, &mut h, &mut message) };
@@ -490,7 +525,8 @@ mod tests {
     fn null_handle_is_reported_not_crashed() {
         let mut result = ptr::null_mut();
         let x = [u16::from(b'x')];
-        let st = unsafe { mcn_convert(ptr::null(), x.as_ptr(), 1, 0, &mut result, ptr::null_mut()) };
+        let st =
+            unsafe { mcn_convert(ptr::null(), x.as_ptr(), 1, 0, &mut result, ptr::null_mut()) };
         assert_eq!(st, Status::InvalidHandle as i32);
         assert!(take(result).is_some());
     }
@@ -509,23 +545,42 @@ mod tests {
         let h = Handle::new("{}", DEFAULT_MAX_STACK);
         let (st, msg) = h.test_panic(false);
         assert_eq!(st, Status::Panic as i32);
-        assert!(msg.contains("test panic (shared lock)") && msg.contains("lib.rs"), "{msg}");
+        assert!(
+            msg.contains("test panic (shared lock)") && msg.contains("lib.rs"),
+            "{msg}"
+        );
         assert_eq!(h.convert("x", 0).0, 0);
     }
 
     #[test]
     fn panic_under_exclusive_lock_resets_global_state() {
         let h = Handle::new("{}", DEFAULT_MAX_STACK);
-        assert!(h.convert(EQ, FLAG_BLOCK | FLAG_GLOBAL_STATE).1.contains("(1)"));
+        assert!(
+            h.convert(EQ, FLAG_BLOCK | FLAG_GLOBAL_STATE)
+                .1
+                .contains("(1)")
+        );
         assert_eq!(h.test_panic(true).0, Status::Panic as i32);
         // Poisoned lock is recovered and the possibly inconsistent global state reset.
-        assert!(h.convert(EQ, FLAG_BLOCK | FLAG_GLOBAL_STATE).1.contains("(1)"));
-        assert!(h.convert(EQ, FLAG_BLOCK | FLAG_GLOBAL_STATE).1.contains("(2)"));
+        assert!(
+            h.convert(EQ, FLAG_BLOCK | FLAG_GLOBAL_STATE)
+                .1
+                .contains("(1)")
+        );
+        assert!(
+            h.convert(EQ, FLAG_BLOCK | FLAG_GLOBAL_STATE)
+                .1
+                .contains("(2)")
+        );
     }
 
     /// Nesting depth that needs far more than the 256 KiB test thread stack (unoptimized
     /// builds use ~18 times more stack per level, so they get a shallower input).
-    const DEEP: usize = if cfg!(debug_assertions) { 1_500 } else { 20_000 };
+    const DEEP: usize = if cfg!(debug_assertions) {
+        1_500
+    } else {
+        20_000
+    };
 
     /// Runs `f` on a thread with only 256 KiB of stack.
     fn on_small_thread<R: Send>(f: impl FnOnce() -> R + Send) -> R {
@@ -576,7 +631,10 @@ mod tests {
     #[test]
     fn stack_estimate_is_capped() {
         assert_eq!(stack_needed(0, DEFAULT_MAX_STACK), STACK_BASE);
-        assert_eq!(stack_needed(usize::MAX, DEFAULT_MAX_STACK), DEFAULT_MAX_STACK);
+        assert_eq!(
+            stack_needed(usize::MAX, DEFAULT_MAX_STACK),
+            DEFAULT_MAX_STACK
+        );
     }
 
     #[test]
