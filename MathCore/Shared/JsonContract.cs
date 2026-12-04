@@ -21,14 +21,13 @@ internal static class JsonContract
 
     public static byte[] SerializeSnippets(IEnumerable<LatexSnippet> snippets, out int count)
     {
-        SnippetDto[] dtos =
-        [
-            .. snippets.Select(s =>
+        var dtos = snippets
+            .Select(s =>
             {
                 ArgumentNullException.ThrowIfNull(s.Latex, nameof(snippets));
                 return new SnippetDto(s.Latex, s.Display == MathDisplay.Block);
-            }),
-        ];
+            })
+            .ToArray();
         count = dtos.Length;
         return JsonSerializer.SerializeToUtf8Bytes(dtos, Context.SnippetDtoArray);
     }
@@ -57,7 +56,7 @@ internal static class JsonContract
 
     private static ConversionOutcome[] ToOutcomes(SnippetResultDto[] results, int expectedCount) =>
         results.Length == expectedCount
-            ? [.. results.Select(r => r.ToOutcome())]
+            ? results.Select(r => r.ToOutcome()).ToArray()
             : throw new InvalidOperationException($"math-core returned {results.Length} results for {expectedCount} snippets.");
 
     private static InvalidOperationException NullPayload() => new("math-core returned a null JSON payload.");

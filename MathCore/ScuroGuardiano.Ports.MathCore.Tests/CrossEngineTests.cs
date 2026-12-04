@@ -32,7 +32,7 @@ public sealed class CrossEngineTests : IDisposable
         "\uD835\uDD38 + \\nosuchcmd", // surrogate pair before an error: UTF-16 span
     ];
 
-    public static TheoryData<string> Corpus => [.. CorpusInputs];
+    public static TheoryData<string> Corpus => new(CorpusInputs);
 
     public void Dispose()
     {
@@ -57,7 +57,7 @@ public sealed class CrossEngineTests : IDisposable
     [Fact]
     public void Engines_produce_identical_batches()
     {
-        LatexSnippet[] snippets = [.. CorpusInputs.Select(latex => new LatexSnippet(latex, MathDisplay.Block))];
+        var snippets = CorpusInputs.Select(latex => new LatexSnippet(latex, MathDisplay.Block)).ToArray();
 
         Assert.Equal(_wasm.ConvertAll(snippets), _native.ConvertAll(snippets));
     }
