@@ -166,6 +166,12 @@ Both engines send the configuration as JSON (`rust/shim` deserializes it into ma
 * **WASI**: the module imports only `environ_*`, `fd_write` and `proc_exit`. The host gives it no
   arguments, environment variables, stdin/stdout or **directories**. Stderr is captured (8 KB max)
   only to report Rust panic messages.
+* **Windows**: Wasmtime normally detects some traps (out-of-bounds access, wasm stack overflow,
+  `unreachable`, which a Rust panic ends in) through hardware exceptions. In a .NET process on
+  Windows x64 such a trap terminated the process (seen in CI, also with `CETCompat=false`), while
+  traps Wasmtime raises in software, like the timeout, worked. So on Windows the engine is
+  configured with `signals_based_traps(false)`: explicit checks raise every trap in software. That
+  costs roughly 5–15% conversion time and makes the one-time module compilation ~50% slower.
 * **Panics and traps**: `panic = "abort"` makes a panic a wasm trap, which becomes
   `MathCoreEngineException`. An abort skips destructors, so the instance is thrown away and the
   next call creates a fresh one; the global state (equation numbers, labels) is lost.

@@ -83,29 +83,6 @@ jobs:
           cargo test --locked --workspace
           cargo test --locked --workspace --release
 
-      # TEMPORARY: find which test crashes the win-x64 test host (0xC0000409), with and without CET.
-      - name: Diagnose win-x64 crash (temporary)
-        if: matrix.rid == 'win-x64'
-        continue-on-error: true
-        run: |
-          set +e
-          T=ScuroGuardiano.Ports.MathCore.Tests
-          P=ScuroGuardiano.Ports.MathCore.Tests.WasmSandboxTests
-          methods="Rust_panic_becomes_sandbox_exception_with_message_and_converter_recovers Runaway_execution_is_interrupted_by_timeout
-            Timeout_does_not_fire_for_normal_work Input_larger_than_memory_limit_is_rejected_cleanly
-            Conversion_exceeding_memory_limit_traps_as_out_of_memory Same_input_succeeds_without_tight_memory_limit
-            Absurd_nesting_does_not_take_down_the_process Global_state_is_lost_when_the_sandbox_is_rebuilt
-            Memory_limit_too_small_to_instantiate_fails_in_constructor Disposed_converter_throws Shared_converter_is_thread_safe"
-          run() { dotnet test --project $T --no-build -- "$@" > "$RUNNER_TEMP/out.txt" 2>&1; echo "exit=$?  $*"; }
-          for cet in true false; do
-            echo "--- CETCompat=$cet"
-            dotnet build $T -p:CETCompat=$cet > /dev/null
-            for c in WasmConversionTests WasmErrorTests WasmOptionsTests WasmStateTests CrossEngineTests; do
-              run --filter-class "ScuroGuardiano.Ports.MathCore.Tests.$c"
-            done
-            for m in $methods; do run --filter-method "$P.$m"; done
-          done
-
       - name: .NET tests (both engines)
         if: matrix.cross == ''
         run: dotnet test --project ScuroGuardiano.Ports.MathCore.Tests

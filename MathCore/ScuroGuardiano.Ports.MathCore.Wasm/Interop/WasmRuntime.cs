@@ -23,6 +23,16 @@ internal static class WasmRuntime
     private static Timer? s_ticker;
     private static int s_tickerUsers;
 
+    /// <summary>
+    /// Whether Wasmtime may detect traps through hardware exceptions (guard pages for out-of-bounds
+    /// access and stack overflow, <c>ud2</c> for <c>unreachable</c>). On Windows, inside a .NET
+    /// process, such a trap terminated the process (0xC0000409; seen on win-x64 CI, independent of
+    /// CET), while traps Wasmtime raises itself (e.g. the epoch timeout) worked. So on Windows it
+    /// emits explicit checks instead: every trap is then raised in software, at a cost of roughly
+    /// 5–15% conversion time and a slower module compilation.
+    /// </summary>
+    internal static bool UseSignalsBasedTraps { get; } = !OperatingSystem.IsWindows();
+
     internal static Engine Engine => s_runtime.Value.Engine;
 
     internal static Module Module => s_runtime.Value.Module;
@@ -33,7 +43,8 @@ internal static class WasmRuntime
         // makes timeouts possible without fuel metering.
         var config = new Config()
             .WithEpochInterruption(true)
-            .WithOptimizationLevel(OptimizationLevel.Speed);
+            .WithOptimizationLevel(OptimizationLevel.Speed)
+            .WithSignalsBasedTraps(UseSignalsBasedTraps);
         var engine = new Engine(config);
         try
         {
