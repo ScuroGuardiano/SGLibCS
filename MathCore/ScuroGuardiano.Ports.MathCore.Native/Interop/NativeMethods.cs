@@ -1,23 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
-using Microsoft.Win32.SafeHandles;
 
 namespace ScuroGuardiano.Ports.MathCore.Native.Interop;
-
-/// <summary>Owns a native converter (<c>Box&lt;Converter&gt;</c>). Release frees it once no call is using it.</summary>
-internal sealed class ConverterHandle : SafeHandleZeroOrMinusOneIsInvalid
-{
-    public ConverterHandle()
-        : base(ownsHandle: true)
-    {
-    }
-
-    protected override bool ReleaseHandle()
-    {
-        NativeMethods.ConverterFree(handle);
-        return true;
-    }
-}
 
 /// <summary>
 /// Marshals a NUL-terminated UTF-8 string allocated by <c>math_core_native</c> into a
@@ -94,39 +78,4 @@ internal static unsafe partial class NativeMethods
         ConverterHandle handle,
         uint global,
         [MarshalUsing(typeof(RustStringMarshaller))] out string? message);
-}
-
-/// <summary>Loads the native library once and checks its ABI version.</summary>
-internal static class NativeLibraryCheck
-{
-    private static readonly Lazy<Exception?> LoadError = new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
-
-    /// <summary>Throws <see cref="MathCoreEngineException"/> with <see cref="EngineFailure.Unavailable"/> if the library cannot be used.</summary>
-    public static void EnsureAvailable()
-    {
-        if (LoadError.Value is { } error)
-        {
-            throw new MathCoreEngineException(EngineFailure.Unavailable, error.Message, innerException: error);
-        }
-    }
-
-    private static Exception? Load()
-    {
-        try
-        {
-            var version = NativeMethods.AbiVersion();
-            return version == NativeMethods.ExpectedAbiVersion
-                ? null
-                : new InvalidOperationException(
-                    $"The native math-core library has ABI version {version}, expected {NativeMethods.ExpectedAbiVersion}. "
-                    + "ScuroGuardiano.Ports.MathCore.Native and its native library are out of sync.");
-        }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
-        {
-            return new PlatformNotSupportedException(
-                $"The native math-core library could not be loaded on {RuntimeInformation.RuntimeIdentifier} "
-                + $"({ex.Message}). Use ScuroGuardiano.Ports.MathCore.Wasm on this platform.",
-                ex);
-        }
-    }
 }

@@ -1,0 +1,10 @@
+namespace ScuroGuardiano.Ports.MathCore.Tests;
+
+public sealed class WasmEngine : IEngine
+{
+    public static ILatexToMathML Create(MathCoreOptions? options = null) => new Wasm.LatexToMathML(options);
+
+    public static string ToMathML(string latex, MathDisplay display = MathDisplay.Inline) => Wasm.Latex.ToMathML(latex, display);
+
+    public static ConversionOutcome TryToMathML(string latex, MathDisplay display = MathDisplay.Inline) => Wasm.Latex.TryToMathML(latex, display);
+}
