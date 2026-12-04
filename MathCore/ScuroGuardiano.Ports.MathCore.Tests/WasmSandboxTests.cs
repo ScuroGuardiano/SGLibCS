@@ -1,17 +1,18 @@
 using System.Diagnostics;
+using ScuroGuardiano.Ports.MathCore.Wasm;
 
 namespace ScuroGuardiano.Ports.MathCore.Tests;
 
-public sealed class SandboxTests
+public sealed class WasmSandboxTests
 {
     [Fact]
     public void Rust_panic_becomes_sandbox_exception_with_message_and_converter_recovers()
     {
         using var converter = new LatexToMathML();
 
-        var ex = Assert.Throws<MathCoreSandboxException>(() => converter.InvokeTestHook("__mc_test_panic"));
+        var ex = Assert.Throws<MathCoreEngineException>(() => converter.InvokeTestHook("__mc_test_panic"));
 
-        Assert.Equal(SandboxFailure.Panic, ex.Reason);
+        Assert.Equal(EngineFailure.Panic, ex.Reason);
         Assert.Contains("math_core_wasi test panic", ex.Message, StringComparison.Ordinal);
         Assert.Contains("panicked", ex.Diagnostics, StringComparison.Ordinal);
         Assert.Equal("<math><mi>x</mi></math>", converter.Convert("x").MathML);
@@ -20,13 +21,13 @@ public sealed class SandboxTests
     [Fact]
     public void Runaway_execution_is_interrupted_by_timeout()
     {
-        using var converter = new LatexToMathML(new() { Limits = new() { Timeout = TimeSpan.FromMilliseconds(200) } });
+        using var converter = new LatexToMathML(limits: new() { Timeout = TimeSpan.FromMilliseconds(200) });
 
         var sw = Stopwatch.StartNew();
-        var ex = Assert.Throws<MathCoreSandboxException>(() => converter.InvokeTestHook("__mc_test_spin"));
+        var ex = Assert.Throws<MathCoreEngineException>(() => converter.InvokeTestHook("__mc_test_spin"));
         sw.Stop();
 
-        Assert.Equal(SandboxFailure.Timeout, ex.Reason);
+        Assert.Equal(EngineFailure.Timeout, ex.Reason);
         Assert.InRange(sw.Elapsed, TimeSpan.FromMilliseconds(150), TimeSpan.FromSeconds(3));
         Assert.Equal("<math><mi>x</mi></math>", converter.Convert("x").MathML);
     }
@@ -34,7 +35,7 @@ public sealed class SandboxTests
     [Fact]
     public void Timeout_does_not_fire_for_normal_work()
     {
-        using var converter = new LatexToMathML(new() { Limits = new() { Timeout = TimeSpan.FromMilliseconds(50) } });
+        using var converter = new LatexToMathML(limits: new() { Timeout = TimeSpan.FromMilliseconds(50) });
 
         // Many short calls whose total time is well above the timeout: the deadline is per call.
         var sw = Stopwatch.StartNew();
@@ -47,11 +48,11 @@ public sealed class SandboxTests
     [Fact]
     public void Input_larger_than_memory_limit_is_rejected_cleanly()
     {
-        using var converter = new LatexToMathML(new() { Limits = new() { MaxMemoryBytes = 8L * 1024 * 1024 } });
+        using var converter = new LatexToMathML(limits: new() { MaxMemoryBytes = 8L * 1024 * 1024 });
 
-        var ex = Assert.Throws<MathCoreSandboxException>(() => converter.Convert(new string('x', 16 * 1024 * 1024)));
+        var ex = Assert.Throws<MathCoreEngineException>(() => converter.Convert(new string('x', 16 * 1024 * 1024)));
 
-        Assert.Equal(SandboxFailure.OutOfMemory, ex.Reason);
+        Assert.Equal(EngineFailure.OutOfMemory, ex.Reason);
         Assert.Equal("<math><mi>x</mi></math>", converter.Convert("x").MathML);
     }
 
@@ -59,11 +60,11 @@ public sealed class SandboxTests
     public void Conversion_exceeding_memory_limit_traps_as_out_of_memory()
     {
         // ~10 bytes of output per input byte: a 4 MiB input needs far more than 24 MiB.
-        using var converter = new LatexToMathML(new() { Limits = new() { MaxMemoryBytes = 24L * 1024 * 1024 } });
+        using var converter = new LatexToMathML(limits: new() { MaxMemoryBytes = 24L * 1024 * 1024 });
 
-        var ex = Assert.Throws<MathCoreSandboxException>(() => converter.Convert(new string('x', 4 * 1024 * 1024)));
+        var ex = Assert.Throws<MathCoreEngineException>(() => converter.Convert(new string('x', 4 * 1024 * 1024)));
 
-        Assert.Equal(SandboxFailure.OutOfMemory, ex.Reason);
+        Assert.Equal(EngineFailure.OutOfMemory, ex.Reason);
         Assert.Contains("memory allocation of", ex.Diagnostics, StringComparison.Ordinal);
         Assert.Equal("<math><mi>x</mi></math>", converter.Convert("x").MathML);
     }
@@ -86,9 +87,9 @@ public sealed class SandboxTests
 
         // math-core parses recursively; the wasm stack (Wasmtime default: 512 KiB) overflows long
         // before the host's, and the trap is reported instead of crashing the process.
-        var ex = Assert.Throws<MathCoreSandboxException>(() => converter.Convert(latex));
+        var ex = Assert.Throws<MathCoreEngineException>(() => converter.Convert(latex));
 
-        Assert.Equal(SandboxFailure.StackOverflow, ex.Reason);
+        Assert.Equal(EngineFailure.StackOverflow, ex.Reason);
         Assert.Equal("<math><mi>x</mi></math>", converter.Convert("x").MathML);
     }
 
@@ -113,7 +114,7 @@ public sealed class SandboxTests
         const string equation = @"\begin{equation}x\end{equation}";
         converter.ConvertWithGlobalState(equation, MathDisplay.Block);
 
-        Assert.Throws<MathCoreSandboxException>(() => converter.InvokeTestHook("__mc_test_panic"));
+        Assert.Throws<MathCoreEngineException>(() => converter.InvokeTestHook("__mc_test_panic"));
 
         Assert.Contains("(1)", converter.ConvertWithGlobalState(equation, MathDisplay.Block).MathML, StringComparison.Ordinal);
     }
@@ -121,10 +122,17 @@ public sealed class SandboxTests
     [Fact]
     public void Memory_limit_too_small_to_instantiate_fails_in_constructor()
     {
-        var ex = Assert.Throws<MathCoreSandboxException>(
-            () => new LatexToMathML(new() { Limits = new() { MaxMemoryBytes = 64 * 1024 } }));
+        var ex = Assert.Throws<MathCoreEngineException>(
+            () => new LatexToMathML(limits: new() { MaxMemoryBytes = 64 * 1024 }));
 
-        Assert.Equal(SandboxFailure.Trap, ex.Reason);
+        Assert.Equal(EngineFailure.Trap, ex.Reason);
+    }
+
+    [Fact]
+    public void Invalid_limits_are_rejected()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new LatexToMathML(limits: new() { Timeout = TimeSpan.Zero }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new LatexToMathML(limits: new() { MaxMemoryBytes = 0 }));
     }
 
     [Fact]

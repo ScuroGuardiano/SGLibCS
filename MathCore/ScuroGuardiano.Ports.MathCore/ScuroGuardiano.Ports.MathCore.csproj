@@ -2,64 +2,16 @@
 
   <PropertyGroup>
     <RootNamespace>ScuroGuardiano.Ports.MathCore</RootNamespace>
-
     <PackageId>ScuroGuardiano.Ports.MathCore</PackageId>
-    <Version>0.9.0</Version>
-    <Authors>ScuroGuardiano</Authors>
-    <Description>LaTeX to MathML Core for .NET: the Rust math-core crate compiled to WASI and run in a Wasmtime sandbox.</Description>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/ScuroGuardiano/SGLibCS/tree/master/MathCore</RepositoryUrl>
-    <PackageProjectUrl>https://github.com/ScuroGuardiano/SGLibCS/tree/master/MathCore</PackageProjectUrl>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>latex;mathml;math;tex;wasm;wasi</PackageTags>
-
+    <Description>Shared API of ScuroGuardiano.Ports.MathCore.Native and ScuroGuardiano.Ports.MathCore.Wasm (LaTeX to MathML Core with the Rust math-core crate): options, results, exceptions and the ILatexToMathML interface. Reference one of the engine packages to convert.</Description>
+    <PackageTags>latex;mathml;math;tex</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>
     <None Include="../LICENSE" Pack="true" PackagePath="" />
-    <None Include="../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" />
     <None Include="../README.md" Pack="true" PackagePath="" />
-  </ItemGroup>
-
-  <!--
-    The Rust shim in ../native is compiled to wasm32-wasip1 and embedded as a resource.
-    Pass -p:BuildMathCoreWasm=false to skip cargo and use a prebuilt module
-    (point -p:MathCoreWasm=... at it if it lives elsewhere).
-  -->
-  <PropertyGroup>
-    <MathCoreNativeDir>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'native'))</MathCoreNativeDir>
-    <MathCoreWasm Condition="'$(MathCoreWasm)' == ''">$(MathCoreNativeDir)target/wasm32-wasip1/release/math_core_wasi.wasm</MathCoreWasm>
-    <BuildMathCoreWasm Condition="'$(BuildMathCoreWasm)' == ''">true</BuildMathCoreWasm>
-  </PropertyGroup>
-
-  <ItemGroup>
-    <MathCoreRustInput Include="$(MathCoreNativeDir)src/**/*.rs;$(MathCoreNativeDir)Cargo.toml;$(MathCoreNativeDir)Cargo.lock" />
-    <EmbeddedResource Include="$(MathCoreWasm)" LogicalName="ScuroGuardiano.Ports.MathCore.math_core_wasi.wasm" Visible="false" />
-  </ItemGroup>
-
-  <Target Name="BuildMathCoreWasm"
-          BeforeTargets="PrepareForBuild"
-          Condition="'$(BuildMathCoreWasm)' == 'true'"
-          Inputs="@(MathCoreRustInput)"
-          Outputs="$(MathCoreWasm)">
-    <Exec Command="cargo build --release --locked --target wasm32-wasip1" WorkingDirectory="$(MathCoreNativeDir)" />
-    <Touch Files="$(MathCoreWasm)" />
-  </Target>
-
-  <Target Name="CheckMathCoreWasm" BeforeTargets="PrepareForBuild" AfterTargets="BuildMathCoreWasm">
-    <Error Condition="!Exists('$(MathCoreWasm)')"
-           Text="WASI module not found at '$(MathCoreWasm)'. Install Rust + 'rustup target add wasm32-wasip1', or pass -p:MathCoreWasm=path/to/math_core_wasi.wasm." />
-  </Target>
-
-  <ItemGroup>
-    <PackageReference Include="Wasmtime" Version="50.0.1" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <InternalsVisibleTo Include="ScuroGuardiano.Ports.MathCore.Tests" />
   </ItemGroup>
 
 </Project>

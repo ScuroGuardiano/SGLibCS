@@ -1,14 +1,14 @@
 using System.Buffers;
 using System.Text.Json;
 
-namespace ScuroGuardiano.Ports.MathCore.Interop;
+namespace ScuroGuardiano.Ports.MathCore.Internal;
 
 /// <summary>
-/// JSON contract with the shim (<c>ConfigDto</c>, <c>SnippetDto</c>, error payloads in
-/// <c>native/src/lib.rs</c>). Written by hand with <see cref="Utf8JsonWriter"/>/<see cref="JsonDocument"/>,
+/// JSON contract with the Rust shim (<c>ConfigDto</c>, <c>SnippetDto</c>, error payloads in
+/// <c>rust/shim/src/lib.rs</c>), shared by both engines. Written by hand with <see cref="Utf8JsonWriter"/>/<see cref="JsonDocument"/>,
 /// so it needs no reflection and stays trimming/AOT-safe.
 /// </summary>
-internal static class NativeJson
+internal static class JsonContract
 {
     public static byte[] SerializeConfig(MathCoreOptions o)
     {

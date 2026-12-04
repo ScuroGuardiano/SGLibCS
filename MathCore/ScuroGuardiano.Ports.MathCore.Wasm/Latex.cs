@@ -1,9 +1,10 @@
 using System.Collections.Concurrent;
 
-namespace ScuroGuardiano.Ports.MathCore;
+namespace ScuroGuardiano.Ports.MathCore.Wasm;
 
 /// <summary>
-/// Shortcuts for one-off conversions with <see cref="MathCoreOptions.Default"/>. Thread-safe:
+/// Shortcuts for one-off conversions with <see cref="MathCoreOptions.Default"/> and
+/// <see cref="SandboxLimits.Default"/> in the Wasm engine. Thread-safe:
 /// concurrent callers borrow converters from a small internal pool.
 /// </summary>
 public static class Latex
@@ -17,7 +18,7 @@ public static class Latex
         Borrow(c => c.Convert(latex, display)).MathML;
 
     /// <summary>Converts <paramref name="latex"/> to MathML, or reports why it is invalid.</summary>
-    /// <exception cref="MathCoreSandboxException">The sandbox hit a limit or trapped.</exception>
+    /// <exception cref="MathCoreEngineException">The sandbox hit a limit or trapped.</exception>
     public static ConversionOutcome TryToMathML(string latex, MathDisplay display = MathDisplay.Inline) =>
         Borrow<ConversionOutcome>(c => c.TryConvert(latex, display, out var ok, out var err) ? ok : err);
 

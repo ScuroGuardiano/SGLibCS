@@ -10,11 +10,14 @@ case "${1:-build}" in
     dotnet build MathCore.slnx -c Release
     ;;
   test)
-    (cd native && cargo test --locked)
-    dotnet test MathCore.slnx
+    (cd rust && cargo test --locked --workspace && cargo test --locked --workspace --release)
+    dotnet test --project ScuroGuardiano.Ports.MathCore.Tests
     ;;
   pack)
-    dotnet pack ScuroGuardiano.Ports.MathCore -c Release -o artifacts
+    # The Native package gets only this machine's library; CI packs all platforms.
+    for p in ScuroGuardiano.Ports.MathCore ScuroGuardiano.Ports.MathCore.Native ScuroGuardiano.Ports.MathCore.Wasm; do
+      dotnet pack "$p" -c Release -o artifacts
+    done
     ;;
   publish-demo)
     dotnet publish ScuroGuardiano.Ports.MathCore.Demo -c Release -r "${RID:-linux-x64}"

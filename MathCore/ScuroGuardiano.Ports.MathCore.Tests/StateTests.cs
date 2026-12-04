@@ -1,12 +1,17 @@
 namespace ScuroGuardiano.Ports.MathCore.Tests;
 
-public sealed class StateTests : IDisposable
+public abstract class StateTests<TEngine> : IDisposable
+    where TEngine : IEngine
 {
     private const string Equation = @"\begin{equation}x\end{equation}";
 
-    private readonly LatexToMathML _converter = new();
+    private readonly ILatexToMathML _converter = TEngine.Create();
 
-    public void Dispose() => _converter.Dispose();
+    public void Dispose()
+    {
+        _converter.Dispose();
+        GC.SuppressFinalize(this);
+    }
 
     [Fact]
     public void Convert_starts_numbering_from_one_every_time()
@@ -52,7 +57,7 @@ public sealed class StateTests : IDisposable
     [Fact]
     public void GlobalGroup_keeps_newcommand_between_global_calls()
     {
-        using var converter = new LatexToMathML(new() { GlobalGroup = true });
+        using var converter = TEngine.Create(new() { GlobalGroup = true });
 
         converter.ConvertWithGlobalState(@"\newcommand{\half}{\frac{1}{2}}");
         Assert.Contains("<mfrac>", converter.ConvertWithGlobalState(@"\half").MathML, StringComparison.Ordinal);
@@ -116,3 +121,7 @@ public sealed class StateTests : IDisposable
         Assert.Contains("(2)", _converter.ConvertWithGlobalState(Equation, MathDisplay.Block).MathML, StringComparison.Ordinal);
     }
 }
+
+public sealed class NativeStateTests : StateTests<NativeEngine>;
+
+public sealed class WasmStateTests : StateTests<WasmEngine>;

@@ -8,4 +8,17 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
+
+  <!-- Package metadata shared by ScuroGuardiano.Ports.MathCore{,.Native,.Wasm}. The three packages
+       are released together with the same version: the engines compile ../Shared into themselves. -->
+  <PropertyGroup>
+    <Version>0.9.0</Version>
+    <Authors>ScuroGuardiano</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/ScuroGuardiano/SGLibCS/tree/master/MathCore</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/ScuroGuardiano/SGLibCS/tree/master/MathCore</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <MathCoreRustDir>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'rust'))</MathCoreRustDir>
+  </PropertyGroup>
 </Project>

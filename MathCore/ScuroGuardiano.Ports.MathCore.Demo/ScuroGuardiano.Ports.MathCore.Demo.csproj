@@ -11,7 +11,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../ScuroGuardiano.Ports.MathCore/ScuroGuardiano.Ports.MathCore.csproj" />
+    <ProjectReference Include="../ScuroGuardiano.Ports.MathCore.Native/ScuroGuardiano.Ports.MathCore.Native.csproj" />
+    <ProjectReference Include="../ScuroGuardiano.Ports.MathCore.Wasm/ScuroGuardiano.Ports.MathCore.Wasm.csproj" />
   </ItemGroup>
 
 </Project>

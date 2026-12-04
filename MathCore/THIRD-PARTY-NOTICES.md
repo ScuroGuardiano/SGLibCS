@@ -1,14 +1,22 @@
 # Third-party notices
 
-`ScuroGuardiano.Ports.MathCore` itself is licensed under the MIT license (see `LICENSE`).
+The `ScuroGuardiano.Ports.MathCore*` packages themselves are licensed under the MIT license (see
+`LICENSE`). The base package `ScuroGuardiano.Ports.MathCore` contains only that code.
 
-The assembly embeds a WebAssembly module (`math_core_wasi.wasm`) built from the Rust shim in
-`native/`. That module contains compiled code of the third-party works listed below. All of them
-are under permissive licenses; where a work is offered under a choice of licenses
-(e.g. `MIT OR Apache-2.0`), it is used here under the **MIT** license.
+The engine packages contain compiled code of the third-party works listed below:
 
-The NuGet dependency [Wasmtime](https://github.com/bytecodealliance/wasmtime-dotnet)
-(Apache-2.0 WITH LLVM-exception) is referenced as a package, not redistributed in this package.
+* `ScuroGuardiano.Ports.MathCore.Native` ships the native library `math_core_native`
+  (`runtimes/<rid>/native/`), built from `rust/native`.
+* `ScuroGuardiano.Ports.MathCore.Wasm` embeds the WebAssembly module `math_core_wasi.wasm`,
+  built from `rust/wasi`.
+
+All of these works are under permissive licenses. Where a work is offered under a choice of
+licenses (e.g. `MIT OR Apache-2.0`), it is used here under the **MIT** license.
+
+Not redistributed, so not covered here: the NuGet dependency
+[Wasmtime](https://github.com/bytecodealliance/wasmtime-dotnet) (Apache-2.0 WITH LLVM-exception;
+a package reference of the Wasm engine), and the operating system's C runtime, which the native
+library links dynamically.
 
 ## math-core
 
@@ -33,29 +41,36 @@ Authors listed by the crates: Hiromu Sugiura, Thomas MK (Thomas Kehrenberg).
 
 Each of the following crates is used under the MIT license reproduced at the end of this section,
 with the copyright notice given in the table (taken from the crate's license file, or from its
-listed authors where the license file has no copyright line).
+listed authors where the license file has no copyright line). "In" says which artifact contains
+it: **N** = native library, **W** = Wasm module.
 
-| crate | version | license offered | copyright |
-|-------|---------|-----------------|-----------|
-| bitflags | 2.13.2 | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers |
-| dtoa | 1.0.11 | MIT OR Apache-2.0 | David Tolnay |
-| hashbrown | 0.17.2 | MIT OR Apache-2.0 | Copyright (c) 2016 Amanieu d'Antras |
-| itoa | 1.0.19 | MIT OR Apache-2.0 | David Tolnay |
-| kstring | 2.0.5 | MIT OR Apache-2.0 | Copyright (c) Individual contributors |
-| memchr | 2.8.3 | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
-| percent-encoding | 2.3.2 | MIT OR Apache-2.0 | Copyright (c) 2013-2025 The rust-url developers |
-| phf, phf_shared | 0.14.0 | MIT | Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi |
-| rustc-hash | 2.1.3 | Apache-2.0 OR MIT | The Rust Project Developers |
-| serde, serde_core, serde_json | 1.0.229 / 1.0.229 / 1.0.154 | MIT OR Apache-2.0 | Erick Tryzelaar, David Tolnay |
-| siphasher | 1.0.4 | MIT OR Apache-2.0 | Copyright 2012-2016 The Rust Project Developers. Copyright 2016-2026 Frank Denis. |
-| stable-arena | 0.3.0 | Apache-2.0 OR MIT | Copyright (c) The Rust Project Contributors |
-| static_assertions | 1.1.0 | MIT OR Apache-2.0 | Copyright (c) 2017 Nikolai Vazquez |
-| strum | 0.28.0 | MIT | Copyright (c) 2019 Peter Glotfelty |
-| zmij | 1.0.23 | MIT | David Tolnay |
-| Rust standard library (`core`, `alloc`, `std`) | 1.97.0 | MIT OR Apache-2.0 | Copyright (c) The Rust Project Contributors |
+| crate | version | in | license offered | copyright |
+|-------|---------|----|-----------------|-----------|
+| bitflags | 2.13.2 | N, W | MIT OR Apache-2.0 | Copyright (c) 2014 The Rust Project Developers |
+| cfg-if | 1.0.5 | N | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton |
+| dtoa | 1.0.11 | N, W | MIT OR Apache-2.0 | David Tolnay |
+| hashbrown | 0.17.2 | N, W | MIT OR Apache-2.0 | Copyright (c) 2016 Amanieu d'Antras |
+| itoa | 1.0.19 | N, W | MIT OR Apache-2.0 | David Tolnay |
+| kstring | 2.0.5 | N, W | MIT OR Apache-2.0 | Copyright (c) Individual contributors |
+| libc | 0.2.191 | N | MIT OR Apache-2.0 | Copyright (c) The Rust Project Developers |
+| memchr | 2.8.3 | N, W | Unlicense OR MIT | Copyright (c) 2015 Andrew Gallant |
+| percent-encoding | 2.3.2 | N, W | MIT OR Apache-2.0 | Copyright (c) 2013-2025 The rust-url developers |
+| phf, phf_shared | 0.14.0 | N, W | MIT | Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi |
+| psm | 0.1.32 | N | MIT OR Apache-2.0 | Copyright © 2018, Simonas Kazlauskas |
+| rustc-hash | 2.1.3 | N, W | Apache-2.0 OR MIT | The Rust Project Developers |
+| serde, serde_core, serde_json | 1.0.229 / 1.0.229 / 1.0.154 | N, W | MIT OR Apache-2.0 | Erick Tryzelaar, David Tolnay |
+| siphasher | 1.0.4 | N, W | MIT OR Apache-2.0 | Copyright 2012-2016 The Rust Project Developers. Copyright 2016-2026 Frank Denis. |
+| stable-arena | 0.3.0 | N, W | Apache-2.0 OR MIT | Copyright (c) The Rust Project Contributors |
+| stacker | 0.1.25 | N | MIT OR Apache-2.0 | Copyright (c) 2014 Alex Crichton |
+| static_assertions | 1.1.0 | N, W | MIT OR Apache-2.0 | Copyright (c) 2017 Nikolai Vazquez |
+| strum | 0.28.0 | N, W | MIT | Copyright (c) 2019 Peter Glotfelty |
+| windows-link, windows-sys | 0.2.1 / 0.61.2 | N (Windows) | MIT OR Apache-2.0 | Copyright (c) Microsoft Corporation. |
+| zmij | 1.0.23 | N, W | MIT | David Tolnay |
+| Rust standard library (`core`, `alloc`, `std`) | 1.97.0 | N, W | MIT OR Apache-2.0 | Copyright (c) The Rust Project Contributors |
 
 Crates used only at build time (proc-macros such as `serde_derive`, `strum_macros`,
-`phf_macros` and their dependencies) generate code but are not themselves part of the module.
+`phf_macros`, and build helpers such as `cc`) generate or compile code but are not themselves part
+of the artifacts.
 
 ```
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
@@ -67,7 +82,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ## wasi-libc
 
-<https://github.com/WebAssembly/wasi-libc>, linked into every `wasm32-wasip1` program by the Rust
+<https://github.com/WebAssembly/wasi-libc>, **Wasm module only**: linked into every `wasm32-wasip1` program by the Rust
 toolchain. wasi-libc as a whole is offered under Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT
 (used here under MIT, text above). Portions are derived from third-party works under their own
 licenses:
@@ -108,8 +123,14 @@ licenses:
   SUCH DAMAGE.
   ```
 
-When `native/Cargo.lock` is updated, regenerate the crate list with:
+## Keeping this file current
+
+When `rust/Cargo.lock` changes, regenerate the crate lists (run in `rust/`):
 
 ```bash
-cargo tree --target wasm32-wasip1 -e normal,no-proc-macro --prefix none -f '{p} | {l}'
+cargo tree -p math_core_wasi --target wasm32-wasip1 -e normal,no-proc-macro --prefix none -f '{p} | {l}'
+```
+
+```bash
+for t in x86_64-unknown-linux-gnu aarch64-apple-darwin x86_64-pc-windows-msvc; do cargo tree -p math_core_native --target $t -e normal,no-proc-macro --prefix none -f '{p} | {l}'; done | sort -u
 ```

@@ -1,0 +1,18 @@
+[package]
+name = "math_core_wasi"
+description = "math-core as a wasm32-wasip1 module for ScuroGuardiano.Ports.MathCore.Wasm (hosted by Wasmtime)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+# cdylib -> a WASI "reactor" module (no main, exports `_initialize`).
+# rlib   -> lets `cargo test` exercise the ABI natively.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+math-core.workspace = true
+math_core_shim.workspace = true

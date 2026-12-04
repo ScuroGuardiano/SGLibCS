@@ -1,17 +1,8 @@
 using System.Text;
 using Wasmtime;
+using ScuroGuardiano.Ports.MathCore.Internal;
 
-namespace ScuroGuardiano.Ports.MathCore.Interop;
-
-/// <summary>Status codes of the shim's exports (<c>Status</c> in <c>native/src/lib.rs</c>).</summary>
-internal enum NativeStatus
-{
-    Ok = 0,
-    LatexError = 1,
-    MacroError = 2,
-    InvalidArgument = 3,
-    InvalidHandle = 4,
-}
+namespace ScuroGuardiano.Ports.MathCore.Wasm.Interop;
 
 /// <summary>
 /// One isolated instance of the math-core module: its own <see cref="Store"/>, linear memory and
@@ -180,8 +171,8 @@ internal sealed class WasmSandbox : IDisposable
         var ptr = Wrap(() => _alloc(length));
         if (ptr == 0)
         {
-            throw new MathCoreSandboxException(
-                SandboxFailure.OutOfMemory,
+            throw new MathCoreEngineException(
+                EngineFailure.OutOfMemory,
                 $"The sandbox could not allocate {length:N0} bytes for the input (memory limit reached).");
         }
 
@@ -194,7 +185,7 @@ internal sealed class WasmSandbox : IDisposable
         return 0;
     });
 
-    /// <summary>Runs a call into the module, translating traps into <see cref="MathCoreSandboxException"/>.</summary>
+    /// <summary>Runs a call into the module, translating traps into <see cref="MathCoreEngineException"/>.</summary>
     private T Wrap<T>(Func<T> call)
     {
         ObjectDisposedException.ThrowIf(IsPoisoned, this);
@@ -213,23 +204,23 @@ internal sealed class WasmSandbox : IDisposable
         {
             IsPoisoned = true;
             var diagnostics = Diagnostics();
-            throw new MathCoreSandboxException(
-                SandboxFailure.Trap, $"The WebAssembly runtime failed: {ex.Message}", diagnostics, ex);
+            throw new MathCoreEngineException(
+                EngineFailure.Trap, $"The WebAssembly runtime failed: {ex.Message}", diagnostics, ex);
         }
     }
 
-    private MathCoreSandboxException Translate(TrapException ex)
+    private MathCoreEngineException Translate(TrapException ex)
     {
         var diagnostics = Diagnostics();
         return ex.Type switch
         {
-            TrapCode.Interrupt => new(SandboxFailure.Timeout, "The conversion exceeded the sandbox timeout.", diagnostics, ex),
-            TrapCode.StackOverflow => new(SandboxFailure.StackOverflow, "The conversion overflowed the sandbox stack (input nested too deeply?).", diagnostics, ex),
+            TrapCode.Interrupt => new(EngineFailure.Timeout, "The conversion exceeded the sandbox timeout.", diagnostics, ex),
+            TrapCode.StackOverflow => new(EngineFailure.StackOverflow, "The conversion overflowed the sandbox stack (input nested too deeply?).", diagnostics, ex),
             _ when diagnostics?.Contains("memory allocation of", StringComparison.Ordinal) == true =>
-                new(SandboxFailure.OutOfMemory, "The conversion exceeded the sandbox memory limit.", diagnostics, ex),
+                new(EngineFailure.OutOfMemory, "The conversion exceeded the sandbox memory limit.", diagnostics, ex),
             _ when diagnostics?.Contains("panicked", StringComparison.Ordinal) == true =>
-                new(SandboxFailure.Panic, $"math-core panicked: {FirstPanicLine(diagnostics)}", diagnostics, ex),
-            _ => new(SandboxFailure.Trap, $"The WebAssembly module trapped ({ex.Type}).", diagnostics, ex),
+                new(EngineFailure.Panic, $"math-core panicked: {FirstPanicLine(diagnostics)}", diagnostics, ex),
+            _ => new(EngineFailure.Trap, $"The WebAssembly module trapped ({ex.Type}).", diagnostics, ex),
         };
     }
 

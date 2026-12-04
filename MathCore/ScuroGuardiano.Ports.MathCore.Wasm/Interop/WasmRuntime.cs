@@ -1,6 +1,6 @@
 using Wasmtime;
 
-namespace ScuroGuardiano.Ports.MathCore.Interop;
+namespace ScuroGuardiano.Ports.MathCore.Wasm.Interop;
 
 /// <summary>
 /// Process-wide Wasmtime state: one <see cref="Engine"/>, the compiled module (compiling it is
@@ -8,9 +8,9 @@ namespace ScuroGuardiano.Ports.MathCore.Interop;
 /// </summary>
 internal static class WasmRuntime
 {
-    internal const string ResourceName = "ScuroGuardiano.Ports.MathCore.math_core_wasi.wasm";
+    internal const string ResourceName = "ScuroGuardiano.Ports.MathCore.Wasm.math_core_wasi.wasm";
 
-    /// <summary>Must match <c>ABI_VERSION</c> in <c>native/src/lib.rs</c>.</summary>
+    /// <summary>Must match <c>ABI_VERSION</c> in <c>rust/wasi/src/lib.rs</c>.</summary>
     internal const int AbiVersion = 1;
 
     /// <summary>How often the engine's epoch is incremented while a timeout is in use.</summary>

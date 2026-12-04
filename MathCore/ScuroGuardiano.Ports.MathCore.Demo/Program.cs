@@ -1,19 +1,33 @@
 // Usage:
-//   ScuroGuardiano.Ports.MathCore.Demo "<latex>" [--block]   print MathML for one formula
-//   ScuroGuardiano.Ports.MathCore.Demo --html out.html       render a demo page (open it in a browser)
+//   ScuroGuardiano.Ports.MathCore.Demo [--engine native|wasm] "<latex>" [--block]   print MathML for one formula
+//   ScuroGuardiano.Ports.MathCore.Demo [--engine native|wasm] --html out.html       render a demo page
 using System.Net;
 using ScuroGuardiano.Ports.MathCore;
+
+// Both engines implement ILatexToMathML; only the place where the converter is created differs.
+var useWasm = false;
+if (args is ["--engine", var engine, .. var rest])
+{
+    useWasm = engine switch
+    {
+        "wasm" => true,
+        "native" => false,
+        _ => throw new ArgumentException($"Unknown engine '{engine}' (expected native or wasm)."),
+    };
+    args = rest;
+}
+
+ILatexToMathML Create(MathCoreOptions? options = null) => useWasm
+    ? new ScuroGuardiano.Ports.MathCore.Wasm.LatexToMathML(options)
+    : new ScuroGuardiano.Ports.MathCore.Native.LatexToMathML(options);
 
 if (args is [var latex, ..] && latex != "--html")
 {
     var display = args.Contains("--block") ? MathDisplay.Block : MathDisplay.Inline;
-    var outcome = Latex.TryToMathML(latex, display);
-    return outcome switch
-    {
-        ConversionResult ok => Print(ok.MathML, 0),
-        LatexError err => Print($"error at {err.Start}..{err.End} ({err.Label}): {err.Message}", 1),
-        null => 2,
-    };
+    using var single = Create();
+    return single.TryConvert(latex, display, out var ok, out var err)
+        ? Print(ok.MathML, 0)
+        : Print($"error at {err.Start}..{err.End} ({err.Label}): {err.Message}", 1);
 }
 
 LatexSnippet[] document =
@@ -27,7 +41,7 @@ LatexSnippet[] document =
     new(@"\frac{1}{2"), // deliberately broken
 ];
 
-using var converter = new LatexToMathML(new()
+using var converter = Create(new()
 {
     PrettyPrint = PrettyPrint.Auto,
     Macros = [new("RR", @"\mathbb{R}"), new("vec", @"\mathbf{#1}")],
@@ -71,7 +85,7 @@ File.WriteAllText(path, $$"""
     </body>
     </html>
     """);
-Console.WriteLine($"Wrote {Path.GetFullPath(path)}");
+Console.WriteLine($"Wrote {Path.GetFullPath(path)} ({(useWasm ? "wasm" : "native")} engine)");
 return 0;
 
 static int Print(string text, int code)

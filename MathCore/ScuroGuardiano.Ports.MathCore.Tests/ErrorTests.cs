@@ -1,10 +1,15 @@
 namespace ScuroGuardiano.Ports.MathCore.Tests;
 
-public sealed class ErrorTests : IDisposable
+public abstract class ErrorTests<TEngine> : IDisposable
+    where TEngine : IEngine
 {
-    private readonly LatexToMathML _converter = new();
+    private readonly ILatexToMathML _converter = TEngine.Create();
 
-    public void Dispose() => _converter.Dispose();
+    public void Dispose()
+    {
+        _converter.Dispose();
+        GC.SuppressFinalize(this);
+    }
 
     [Fact]
     public void Unknown_command_reports_span_label_and_html()
@@ -87,7 +92,7 @@ public sealed class ErrorTests : IDisposable
     {
         var options = new MathCoreOptions { Macros = [new("ok", "x"), new("bad", @"y + \nosuchcmd")] };
 
-        var ex = Assert.Throws<MacroDefinitionException>(() => new LatexToMathML(options));
+        var ex = Assert.Throws<MacroDefinitionException>(() => TEngine.Create(options));
 
         Assert.Equal(1, ex.MacroIndex);
         Assert.Equal("bad", ex.MacroName);
@@ -99,9 +104,13 @@ public sealed class ErrorTests : IDisposable
     public void Macro_with_invalid_name_fails()
     {
         var ex = Assert.Throws<MacroDefinitionException>(
-            () => new LatexToMathML(new() { Macros = [new("not a name", "x")] }));
+            () => TEngine.Create(new() { Macros = [new("not a name", "x")] }));
 
         Assert.Equal(0, ex.MacroIndex);
         Assert.Equal("not a name", ex.MacroName);
     }
 }
+
+public sealed class NativeErrorTests : ErrorTests<NativeEngine>;
+
+public sealed class WasmErrorTests : ErrorTests<WasmEngine>;

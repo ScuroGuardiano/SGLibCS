@@ -67,35 +67,46 @@ public sealed class MacroDefinitionException : MathCoreException
     public LatexError Error { get; }
 }
 
-/// <summary>Why the sandbox aborted a call.</summary>
-public enum SandboxFailure
+/// <summary>Why the conversion engine (not the LaTeX) failed.</summary>
+public enum EngineFailure
 {
-    /// <summary><see cref="SandboxLimits.Timeout"/> elapsed.</summary>
+    /// <summary>The Wasm engine's timeout elapsed.</summary>
     Timeout,
 
-    /// <summary><see cref="SandboxLimits.MaxMemoryBytes"/> was reached.</summary>
+    /// <summary>The Wasm engine's memory limit was reached.</summary>
     OutOfMemory,
 
-    /// <summary>The wasm stack overflowed (e.g. absurdly deep nesting).</summary>
+    /// <summary>The Wasm engine's stack overflowed (e.g. absurdly deep nesting).</summary>
     StackOverflow,
 
-    /// <summary>math-core panicked (a bug in math-core or the shim).</summary>
+    /// <summary>math-core panicked, i.e. hit a bug in math-core or in the wrapper.</summary>
     Panic,
 
-    /// <summary>Any other WebAssembly trap or runtime error.</summary>
+    /// <summary>Any other WebAssembly trap or runtime error (Wasm engine).</summary>
     Trap,
+
+    /// <summary>The engine cannot run here, e.g. there is no native library for this OS/architecture.</summary>
+    Unavailable,
 }
 
 /// <summary>
-/// The WebAssembly sandbox aborted the call. The input was not necessarily invalid LaTeX; it hit a
-/// resource limit or a bug. The converter discards the sandbox and transparently creates a fresh
-/// one on its next call, which also resets its global state (equation numbers, labels,
-/// <c>\newcommand</c>s).
+/// The conversion engine failed. The input was not necessarily invalid LaTeX: it hit a resource
+/// limit of the Wasm sandbox, a bug (panic), or the engine is not available on this platform.
 /// </summary>
-public sealed class MathCoreSandboxException : MathCoreException
+/// <remarks>
+/// <para>
+/// Wasm: the sandbox is discarded and transparently recreated on the next call, which also resets
+/// the global state (equation numbers, labels, <c>\newcommand</c>s).
+/// </para>
+/// <para>
+/// Native: a panic is caught at the library boundary and the converter stays usable. If the panic
+/// interrupted a global-state operation, the global state is reset.
+/// </para>
+/// </remarks>
+public sealed class MathCoreEngineException : MathCoreException
 {
     /// <summary>Creates the exception.</summary>
-    public MathCoreSandboxException(SandboxFailure reason, string message, string? diagnostics = null, Exception? innerException = null)
+    public MathCoreEngineException(EngineFailure reason, string message, string? diagnostics = null, Exception? innerException = null)
         : base(message, innerException!)
     {
         Reason = reason;
@@ -103,8 +114,8 @@ public sealed class MathCoreSandboxException : MathCoreException
     }
 
     /// <summary>What went wrong.</summary>
-    public SandboxFailure Reason { get; }
+    public EngineFailure Reason { get; }
 
-    /// <summary>What the module wrote to stderr before aborting (e.g. the Rust panic message), if anything.</summary>
+    /// <summary>Extra details, e.g. the Rust panic message and location, if any.</summary>
     public string? Diagnostics { get; }
 }

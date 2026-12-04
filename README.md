@@ -11,7 +11,7 @@ Documentation and license for each library are in their respective directories.
 | name             | original       | original lang | original author  |
 | ---------------- | -------------- | ------------- | ---------------- |
 | [SGLibCS.Ms][Ms] | [ms][VercelMs] | JS/TS         | [Vercel][vercel] |
-| [ScuroGuardiano.Ports.MathCore][MathCore] | [math-core][MathCoreOrig] | Rust | [Hiromu Sugiura, Thomas MK][tmke8] |
+| [ScuroGuardiano.Ports.MathCore][MathCore] (`.Native`, `.Wasm`) | [math-core][MathCoreOrig] | Rust | [Hiromu Sugiura, Thomas MK][tmke8] |
 
 [vercel]: https://github.com/vercel
 [Ms]: SGLibCS.Ms/README.md

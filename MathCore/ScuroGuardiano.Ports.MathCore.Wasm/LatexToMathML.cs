@@ -1,7 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
-using ScuroGuardiano.Ports.MathCore.Interop;
+using ScuroGuardiano.Ports.MathCore.Internal;
+using ScuroGuardiano.Ports.MathCore.Wasm.Interop;
 
-namespace ScuroGuardiano.Ports.MathCore;
+namespace ScuroGuardiano.Ports.MathCore.Wasm;
 
 /// <summary>
 /// Converts LaTeX math to MathML Core using the Rust <c>math-core</c> crate, which runs inside an
@@ -18,11 +19,8 @@ namespace ScuroGuardiano.Ports.MathCore;
 /// instances are cheap to create.
 /// </para>
 /// </remarks>
-public sealed class LatexToMathML : IDisposable
+public sealed class LatexToMathML : ILatexToMathML
 {
-    private const int FlagBlock = 1;
-    private const int FlagGlobalState = 2;
-
     private readonly Lock _lock = new();
     private readonly byte[] _configJson;
     private readonly bool _usesTicker;
@@ -32,14 +30,17 @@ public sealed class LatexToMathML : IDisposable
 
     /// <summary>Creates a converter.</summary>
     /// <param name="options">Configuration; <see langword="null"/> for <see cref="MathCoreOptions.Default"/>.</param>
+    /// <param name="limits">Sandbox limits; <see langword="null"/> for <see cref="SandboxLimits.Default"/>.</param>
     /// <exception cref="MacroDefinitionException">A macro in <see cref="MathCoreOptions.Macros"/> is invalid.</exception>
-    public LatexToMathML(MathCoreOptions? options = null)
+    public LatexToMathML(MathCoreOptions? options = null, SandboxLimits? limits = null)
     {
         Options = options ?? MathCoreOptions.Default;
+        Limits = limits ?? SandboxLimits.Default;
         Options.Validate();
-        _configJson = NativeJson.SerializeConfig(Options);
+        Limits.Validate();
+        _configJson = JsonContract.SerializeConfig(Options);
 
-        if (Options.Limits.Timeout is not null)
+        if (Limits.Timeout is not null)
         {
             WasmRuntime.AcquireTicker();
             _usesTicker = true;
@@ -60,56 +61,35 @@ public sealed class LatexToMathML : IDisposable
         }
     }
 
-    /// <summary>The configuration of this converter.</summary>
+    /// <inheritdoc/>
     public MathCoreOptions Options { get; }
 
-    /// <summary>
-    /// Converts one snippet. Each call starts from a clean state: equation numbers start at 1 and
-    /// <c>\newcommand</c>s from earlier calls are not visible.
-    /// </summary>
-    /// <exception cref="LatexConversionException">The input is not valid LaTeX.</exception>
-    /// <exception cref="MathCoreSandboxException">The sandbox hit a limit or trapped.</exception>
+    /// <summary>The resource limits of this converter's sandbox.</summary>
+    public SandboxLimits Limits { get; }
+
+    /// <inheritdoc/>
+    /// <exception cref="MathCoreEngineException">The sandbox hit a limit or trapped.</exception>
     public ConversionResult Convert(string latex, MathDisplay display = MathDisplay.Inline) =>
-        Unwrap(ConvertCore(latex, display, globalState: false), latex);
+        ConversionHelpers.Unwrap(ConvertCore(latex, display, globalState: false), latex);
 
-    /// <summary>
-    /// Converts one snippet, sharing state with earlier calls of this method: equations are
-    /// numbered continuously and <c>\label</c>s accumulate (and, with
-    /// <see cref="MathCoreOptions.GlobalGroup"/>, <c>\newcommand</c>s persist).
-    /// Reset with <see cref="ResetGlobalState"/>.
-    /// </summary>
-    /// <inheritdoc cref="Convert" path="/exception"/>
+    /// <inheritdoc/>
+    /// <exception cref="MathCoreEngineException">The sandbox hit a limit or trapped.</exception>
     public ConversionResult ConvertWithGlobalState(string latex, MathDisplay display = MathDisplay.Inline) =>
-        Unwrap(ConvertCore(latex, display, globalState: true), latex);
+        ConversionHelpers.Unwrap(ConvertCore(latex, display, globalState: true), latex);
 
-    /// <summary>Like <see cref="Convert"/>, but reports invalid LaTeX through <paramref name="error"/> instead of throwing.</summary>
-    /// <exception cref="MathCoreSandboxException">The sandbox hit a limit or trapped.</exception>
+    /// <inheritdoc/>
     public bool TryConvert(
         string latex,
         MathDisplay display,
         [NotNullWhen(true)] out ConversionResult? result,
-        [NotNullWhen(false)] out LatexError? error)
-    {
-        (result, error) = ConvertCore(latex, display, globalState: false) switch
-        {
-            ConversionResult ok => (ok, (LatexError?)null),
-            LatexError err => ((ConversionResult?)null, err),
-            null => throw new System.Diagnostics.UnreachableException("Empty conversion outcome."),
-        };
-        return result is not null;
-    }
+        [NotNullWhen(false)] out LatexError? latexError) =>
+        ConversionHelpers.Split(ConvertCore(latex, display, globalState: false), out result, out latexError);
 
-    /// <summary>
-    /// Converts a whole document's snippets at once. Unlike repeated calls, this resolves forward
-    /// references: an <c>\eqref</c> may point at a <c>\label</c> in a later snippet. Equations are
-    /// numbered across the snippets, starting at 1; the global state is not used.
-    /// </summary>
-    /// <returns>One outcome per snippet, in order; invalid snippets yield a <see cref="LatexError"/>.</returns>
-    /// <exception cref="MathCoreSandboxException">The sandbox hit a limit or trapped.</exception>
+    /// <inheritdoc/>
     public IReadOnlyList<ConversionOutcome> ConvertAll(IEnumerable<LatexSnippet> snippets)
     {
         ArgumentNullException.ThrowIfNull(snippets);
-        var json = NativeJson.SerializeSnippets(snippets, out var count);
+        var json = JsonContract.SerializeSnippets(snippets, out var count);
         if (count == 0)
         {
             return [];
@@ -120,10 +100,10 @@ public sealed class LatexToMathML : IDisposable
             var status = sandbox.ConvertAll(_handle, json.WrittenSpan);
             return Expect(sandbox, status, NativeStatus.Ok).ReadPayloadBytes();
         });
-        return NativeJson.ParseOutcomes(payload, count);
+        return JsonContract.ParseOutcomes(payload, count);
     }
 
-    /// <summary>Resets the equation counter, the labels and the global <c>\newcommand</c>s.</summary>
+    /// <inheritdoc/>
     public void ResetGlobalState() =>
         Run(sandbox => Expect(sandbox, sandbox.ResetGlobalState(_handle), NativeStatus.Ok));
 
@@ -157,20 +137,14 @@ public sealed class LatexToMathML : IDisposable
     private ConversionOutcome ConvertCore(string latex, MathDisplay display, bool globalState)
     {
         ArgumentNullException.ThrowIfNull(latex);
-        var flags = (display == MathDisplay.Block ? FlagBlock : 0) | (globalState ? FlagGlobalState : 0);
+        var flags = ConversionHelpers.Flags(display, globalState);
         return Run<ConversionOutcome>(sandbox => sandbox.Convert(_handle, latex, flags) switch
         {
             NativeStatus.Ok => new ConversionResult(sandbox.ReadPayloadString(), (ConversionWarnings)sandbox.LastAux),
-            NativeStatus.LatexError => NativeJson.ParseLatexError(sandbox.ReadPayloadBytes()),
+            NativeStatus.LatexError => JsonContract.ParseLatexError(sandbox.ReadPayloadBytes()),
             var other => throw Unexpected(sandbox, other),
         });
     }
-
-    private static ConversionResult Unwrap(ConversionOutcome outcome, string latex) => outcome switch
-    {
-        ConversionResult ok => ok,
-        LatexError err => throw new LatexConversionException(err, latex),
-    };
 
     private T Run<T>(Func<WasmSandbox, T> action)
     {
@@ -201,13 +175,13 @@ public sealed class LatexToMathML : IDisposable
             return _sandbox;
         }
 
-        var sandbox = new WasmSandbox(Options.Limits);
+        var sandbox = new WasmSandbox(Limits);
         try
         {
             var status = sandbox.CreateConverter(_configJson, out var handle);
             if (status == NativeStatus.MacroError)
             {
-                throw NativeJson.ParseMacroError(sandbox.ReadPayloadBytes());
+                throw JsonContract.ParseMacroError(sandbox.ReadPayloadBytes());
             }
 
             Expect(sandbox, status, NativeStatus.Ok);

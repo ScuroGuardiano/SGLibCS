@@ -1,10 +1,15 @@
 namespace ScuroGuardiano.Ports.MathCore.Tests;
 
-public sealed class ConversionTests : IDisposable
+public abstract class ConversionTests<TEngine> : IDisposable
+    where TEngine : IEngine
 {
-    private readonly LatexToMathML _converter = new();
+    private readonly ILatexToMathML _converter = TEngine.Create();
 
-    public void Dispose() => _converter.Dispose();
+    public void Dispose()
+    {
+        _converter.Dispose();
+        GC.SuppressFinalize(this);
+    }
 
     [Fact]
     public void Converts_a_single_identifier_inline()
@@ -81,9 +86,9 @@ public sealed class ConversionTests : IDisposable
     [Fact]
     public void Static_helper_converts()
     {
-        Assert.Equal("<math><mi>x</mi></math>", Latex.ToMathML("x"));
+        Assert.Equal("<math><mi>x</mi></math>", TEngine.ToMathML("x"));
 
-        var outcome = Latex.TryToMathML(@"\frac{");
+        var outcome = TEngine.TryToMathML(@"\frac{");
         var message = outcome switch
         {
             ConversionResult ok => ok.MathML,
@@ -101,3 +106,7 @@ public sealed class ConversionTests : IDisposable
         Assert.Throws<ArgumentNullException>(() => _converter.ConvertAll([new LatexSnippet(null!)]));
     }
 }
+
+public sealed class NativeConversionTests : ConversionTests<NativeEngine>;
+
+public sealed class WasmConversionTests : ConversionTests<WasmEngine>;

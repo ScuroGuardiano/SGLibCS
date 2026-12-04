@@ -67,46 +67,7 @@ public readonly record struct Indentation
 /// <param name="Definition">Replacement LaTeX, e.g. <c>\mathbb{R}</c>.</param>
 public readonly record struct LatexMacro(string Name, string Definition);
 
-/// <summary>
-/// Resource limits of the WebAssembly sandbox the converter runs in. They exist because LaTeX
-/// input is often user-supplied: without limits, a hostile snippet could make a conversion use
-/// unbounded memory or CPU time (OWASP API4:2023 "Unrestricted Resource Consumption").
-/// </summary>
-public sealed record SandboxLimits
-{
-    /// <summary>Default limits: 5 s per call, 256 MiB of linear memory per converter.</summary>
-    public static SandboxLimits Default { get; } = new();
-
-    /// <summary>No limits at all. Only use this for trusted input.</summary>
-    public static SandboxLimits None { get; } = new() { Timeout = null, MaxMemoryBytes = null };
-
-    /// <summary>
-    /// Maximum wall-clock time of a single call into the sandbox, enforced with Wasmtime's epoch
-    /// interruption (granularity ≈ 10 ms). <see langword="null"/> disables the timeout.
-    /// </summary>
-    public TimeSpan? Timeout { get; init; } = TimeSpan.FromSeconds(5);
-
-    /// <summary>
-    /// Maximum size of the sandbox's linear memory in bytes. <see langword="null"/> means the
-    /// wasm32 maximum of 4 GiB. Values below ~2 MiB are too small to instantiate the module.
-    /// </summary>
-    public long? MaxMemoryBytes { get; init; } = 256L * 1024 * 1024;
-
-    internal void Validate()
-    {
-        if (Timeout is { } t)
-        {
-            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(t, TimeSpan.Zero, nameof(Timeout));
-        }
-
-        if (MaxMemoryBytes is { } m)
-        {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(m, nameof(MaxMemoryBytes));
-        }
-    }
-}
-
-/// <summary>Configuration of a <see cref="LatexToMathML"/> converter. Mirrors math-core's <c>MathCoreConfig</c>.</summary>
+/// <summary>Configuration of an <see cref="ILatexToMathML"/> converter (either engine). Mirrors math-core's <c>MathCoreConfig</c>.</summary>
 public sealed record MathCoreOptions
 {
     /// <summary>The default configuration.</summary>
@@ -129,7 +90,7 @@ public sealed record MathCoreOptions
 
     /// <summary>
     /// Run conversions in LaTeX's global group, so top-level <c>\newcommand</c>s survive into later
-    /// <see cref="LatexToMathML.ConvertWithGlobalState"/> calls.
+    /// <see cref="ILatexToMathML.ConvertWithGlobalState"/> calls.
     /// </summary>
     public bool GlobalGroup { get; init; }
 
@@ -151,14 +112,11 @@ public sealed record MathCoreOptions
     /// <summary>Predefined macros. A macro may use any other macro of the list, in any order.</summary>
     public IReadOnlyList<LatexMacro> Macros { get; init; } = [];
 
-    /// <summary>Resource limits of the sandbox. Default: <see cref="SandboxLimits.Default"/>.</summary>
-    public SandboxLimits Limits { get; init; } = SandboxLimits.Default;
-
-    internal void Validate()
+    /// <summary>Throws if a property has an invalid value. Converters call this on construction.</summary>
+    public void Validate()
     {
         ArgumentNullException.ThrowIfNull(IdPrefix);
         ArgumentNullException.ThrowIfNull(Macros);
-        ArgumentNullException.ThrowIfNull(Limits);
         if (MaxExpansions is { } max)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(max, nameof(MaxExpansions));
@@ -171,7 +129,5 @@ public sealed record MathCoreOptions
                 throw new ArgumentException("Macro names and definitions must not be null.", nameof(Macros));
             }
         }
-
-        Limits.Validate();
     }
 }

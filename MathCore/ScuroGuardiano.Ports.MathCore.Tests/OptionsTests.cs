@@ -1,10 +1,11 @@
 namespace ScuroGuardiano.Ports.MathCore.Tests;
 
-public sealed class OptionsTests
+public abstract class OptionsTests<TEngine>
+    where TEngine : IEngine
 {
     private static string Convert(MathCoreOptions options, string latex, MathDisplay display = MathDisplay.Inline)
     {
-        using var converter = new LatexToMathML(options);
+        using var converter = TEngine.Create(options);
         return converter.Convert(latex, display).MathML;
     }
 
@@ -54,7 +55,7 @@ public sealed class OptionsTests
     [Fact]
     public void Unknown_commands_fail_by_default()
     {
-        using var converter = new LatexToMathML();
+        using var converter = TEngine.Create();
 
         var ex = Assert.Throws<LatexConversionException>(() => converter.Convert(@"\foo"));
         Assert.Contains("foo", ex.Error.Message, StringComparison.Ordinal);
@@ -63,12 +64,12 @@ public sealed class OptionsTests
     [Fact]
     public void Unknown_commands_can_be_ignored_with_warning_and_css_class()
     {
-        using var converter = new LatexToMathML(new() { IgnoreUnknownCommands = true });
+        using var converter = TEngine.Create(new() { IgnoreUnknownCommands = true });
         var result = converter.Convert(@"\foo");
         Assert.Equal(ConversionWarnings.UnknownCommands, result.Warnings);
         Assert.Contains("math-core-unknown-cmd", result.MathML, StringComparison.Ordinal);
 
-        using var custom = new LatexToMathML(new() { IgnoreUnknownCommands = true, UnknownCommandCssClass = "oops" });
+        using var custom = TEngine.Create(new() { IgnoreUnknownCommands = true, UnknownCommandCssClass = "oops" });
         Assert.Contains("class=\"oops\"", custom.Convert(@"\foo").MathML, StringComparison.Ordinal);
     }
 
@@ -114,7 +115,7 @@ public sealed class OptionsTests
     [Fact]
     public void Self_recursive_newcommand_is_stopped_by_MaxExpansions()
     {
-        using var converter = new LatexToMathML();
+        using var converter = TEngine.Create();
 
         var ex = Assert.Throws<LatexConversionException>(() => converter.Convert(@"\newcommand{\a}{\a}\a"));
         Assert.NotEmpty(ex.Error.Message);
@@ -127,7 +128,7 @@ public sealed class OptionsTests
 
         Assert.Contains("<mi>x</mi>", Convert(new() { Macros = macros }, @"\a"), StringComparison.Ordinal);
 
-        using var strict = new LatexToMathML(new() { Macros = macros, MaxExpansions = 2 });
+        using var strict = TEngine.Create(new() { Macros = macros, MaxExpansions = 2 });
         Assert.Throws<LatexConversionException>(() => strict.Convert(@"\a"));
     }
 
@@ -135,11 +136,11 @@ public sealed class OptionsTests
     public void Invalid_options_are_rejected()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Indentation.Spaces(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new LatexToMathML(new() { MaxExpansions = -1 }));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new LatexToMathML(new() { Limits = new() { Timeout = TimeSpan.Zero } }));
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => new LatexToMathML(new() { Limits = new() { MaxMemoryBytes = 0 } }));
-        Assert.Throws<ArgumentException>(() => new LatexToMathML(new() { Macros = [new(null!, "x")] }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TEngine.Create(new() { MaxExpansions = -1 }));
+        Assert.Throws<ArgumentException>(() => TEngine.Create(new() { Macros = [new(null!, "x")] }));
     }
 }
+
+public sealed class NativeOptionsTests : OptionsTests<NativeEngine>;
+
+public sealed class WasmOptionsTests : OptionsTests<WasmEngine>;
