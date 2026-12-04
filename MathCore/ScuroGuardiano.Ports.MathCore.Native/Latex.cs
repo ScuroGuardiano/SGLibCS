@@ -7,15 +7,17 @@ namespace ScuroGuardiano.Ports.MathCore.Native;
 /// </summary>
 public static class Latex
 {
-    private static readonly Lazy<LatexToMathML> s_shared = new(() => new LatexToMathML());
+    private static readonly Lazy<LatexToMathML> Shared = new(() => new LatexToMathML());
 
     /// <summary>Converts <paramref name="latex"/> to MathML.</summary>
     /// <inheritdoc cref="ILatexToMathML.Convert" path="/exception"/>
     public static string ToMathML(string latex, MathDisplay display = MathDisplay.Inline) =>
-        s_shared.Value.Convert(latex, display).MathML;
+        Shared.Value.Convert(latex, display).MathML;
 
     /// <summary>Converts <paramref name="latex"/> to MathML, or reports why it is invalid.</summary>
     /// <exception cref="MathCoreEngineException">The engine failed (panic, unavailable).</exception>
     public static ConversionOutcome TryToMathML(string latex, MathDisplay display = MathDisplay.Inline) =>
-        s_shared.Value.TryConvert(latex, display, out var ok, out var err) ? ok : err;
+        Shared.Value.TryConvert(latex, display, out var result, out var error)
+            ? new ConversionOutcome.Success(result)
+            : new ConversionOutcome.Failure(error);
 }

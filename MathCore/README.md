@@ -65,11 +65,10 @@ if (!converter.TryConvert(input, MathDisplay.Inline, out var ok, out var latexEr
 // A whole document at once: resolves forward \eqref references
 foreach (ConversionOutcome outcome in converter.ConvertAll(snippets))
 {
-    string html = outcome switch          // C# 15 union: ConversionResult | LatexError
+    string html = outcome switch          // closed record: Success | Failure, no default arm needed
     {
-        ConversionResult res => res.MathML,
-        LatexError err => err.Html,       // ready-made <span class="math-core-error"> fallback
-        null => "",
+        ConversionOutcome.Success(var res) => res.MathML,
+        ConversionOutcome.Failure(var err) => err.Html, // ready-made <span class="math-core-error"> fallback
     };
 }
 ```
@@ -142,14 +141,18 @@ ScuroGuardiano.Ports.MathCore.Demo/       CLI + HTML demo (--engine native|wasm)
 ```
 
 Both engines send the configuration as JSON (`rust/shim` deserializes it into math-core's
-`MathCoreConfig`), the LaTeX as UTF-8, and get MathML back as UTF-8 or an error as JSON.
+`MathCoreConfig`) and get MathML back, or an error as JSON. The Wasm engine passes LaTeX as UTF-8
+written into module memory; the native engine passes the .NET string itself (UTF-16).
 
 ### Native
 
 * `[LibraryImport]` (source-generated, AOT-safe) calls into `math_core_native`. The converter is a
   Rust `Box` owned by a `SafeHandle`, so disposing it while calls are in flight is safe.
-* Results come back in buffers allocated by Rust and freed by `mcn_buffer_free`. Input is encoded
-  to UTF-8 on the stack (≤ 1 KB) or in a pooled array.
+* All marshalling is left to the runtime's source generator: the LaTeX `string` is **pinned and
+  passed as `char*`** (UTF-16, no copy, explicit length, so a NUL inside the input reaches
+  math-core like in the Wasm engine); JSON goes in as a pinned `ReadOnlySpan<byte>`; results come
+  back as `out string` through a `[CustomMarshaller]` that decodes the NUL-terminated UTF-8 from
+  Rust and hands it back to `mcn_string_free`.
 * **Panics** never cross the FFI boundary (since Rust 1.81 that aborts the process): every export
   runs under `catch_unwind`, and a custom panic hook records message and location instead of
   printing to your stderr.

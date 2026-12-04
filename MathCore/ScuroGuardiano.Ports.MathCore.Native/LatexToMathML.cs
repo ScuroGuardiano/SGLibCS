@@ -1,6 +1,4 @@
-using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
 using ScuroGuardiano.Ports.MathCore.Internal;
 using ScuroGuardiano.Ports.MathCore.Native.Interop;
 
@@ -25,9 +23,6 @@ namespace ScuroGuardiano.Ports.MathCore.Native;
 /// </remarks>
 public sealed class LatexToMathML : ILatexToMathML
 {
-    /// <summary>Inputs up to this many UTF-8 bytes are encoded on the stack.</summary>
-    private const int StackallocThreshold = 1024;
-
     private readonly ConverterHandle _handle;
 
     /// <summary>Creates a converter.</summary>
@@ -37,7 +32,7 @@ public sealed class LatexToMathML : ILatexToMathML
     /// <exception cref="MathCoreEngineException">
     /// <see cref="EngineFailure.Unavailable"/>: there is no native library for this platform.
     /// </exception>
-    public unsafe LatexToMathML(MathCoreOptions? options = null, NativeLimits? limits = null)
+    public LatexToMathML(MathCoreOptions? options = null, NativeLimits? limits = null)
     {
         Options = options ?? MathCoreOptions.Default;
         Limits = limits ?? NativeLimits.Default;
@@ -46,34 +41,17 @@ public sealed class LatexToMathML : ILatexToMathML
         NativeLibraryCheck.EnsureAvailable();
 
         var config = JsonContract.SerializeConfig(Options);
-        NativeBuffer output = default;
-        int status;
-        fixed (byte* p = config)
+        var status = (NativeStatus)NativeMethods.ConverterNew(
+            config, (nuint)config.Length, (nuint)Limits.MaxStackBytes, out _handle, out var message);
+        if (status == NativeStatus.Ok)
         {
-            status = NativeMethods.ConverterNew(p, (nuint)config.Length, (nuint)Limits.MaxStackBytes, out _handle, &output);
+            return;
         }
 
-        try
-        {
-            switch ((NativeStatus)status)
-            {
-                case NativeStatus.Ok:
-                    return;
-                case NativeStatus.MacroError:
-                    throw JsonContract.ParseMacroError(output.Span.ToArray());
-                default:
-                    throw Failure((NativeStatus)status, output);
-            }
-        }
-        catch
-        {
-            _handle.Dispose();
-            throw;
-        }
-        finally
-        {
-            NativeMethods.BufferFree(&output);
-        }
+        _handle.Dispose();
+        throw status == NativeStatus.MacroError
+            ? JsonContract.ParseMacroError(message!)
+            : Failure(status, message);
     }
 
     /// <inheritdoc/>
@@ -99,7 +77,7 @@ public sealed class LatexToMathML : ILatexToMathML
         ConversionHelpers.Split(ConvertCore(latex, display, globalState: false), out result, out latexError);
 
     /// <inheritdoc/>
-    public unsafe IReadOnlyList<ConversionOutcome> ConvertAll(IEnumerable<LatexSnippet> snippets)
+    public IReadOnlyList<ConversionOutcome> ConvertAll(IEnumerable<LatexSnippet> snippets)
     {
         ArgumentNullException.ThrowIfNull(snippets);
         ObjectDisposedException.ThrowIf(_handle.IsClosed, this);
@@ -109,41 +87,20 @@ public sealed class LatexToMathML : ILatexToMathML
             return [];
         }
 
-        NativeBuffer output = default;
-        try
-        {
-            int status;
-            fixed (byte* p = json.WrittenSpan)
-            {
-                status = NativeMethods.ConvertAll(_handle, p, (nuint)json.WrittenCount, &output);
-            }
-
-            return (NativeStatus)status == NativeStatus.Ok
-                ? JsonContract.ParseOutcomes(output.Span.ToArray(), count)
-                : throw Failure((NativeStatus)status, output);
-        }
-        finally
-        {
-            NativeMethods.BufferFree(&output);
-        }
+        var status = (NativeStatus)NativeMethods.ConvertAll(_handle, json.WrittenSpan, (nuint)json.WrittenCount, out var result);
+        return status == NativeStatus.Ok
+            ? JsonContract.ParseOutcomes(result!, count)
+            : throw Failure(status, result);
     }
 
     /// <inheritdoc/>
-    public unsafe void ResetGlobalState()
+    public void ResetGlobalState()
     {
         ObjectDisposedException.ThrowIf(_handle.IsClosed, this);
-        NativeBuffer output = default;
-        try
+        var status = (NativeStatus)NativeMethods.ResetGlobalState(_handle, out var message);
+        if (status != NativeStatus.Ok)
         {
-            var status = (NativeStatus)NativeMethods.ResetGlobalState(_handle, &output);
-            if (status != NativeStatus.Ok)
-            {
-                throw Failure(status, output);
-            }
-        }
-        finally
-        {
-            NativeMethods.BufferFree(&output);
+            throw Failure(status, message);
         }
     }
 
@@ -151,64 +108,28 @@ public sealed class LatexToMathML : ILatexToMathML
     public void Dispose() => _handle.Dispose();
 
     /// <summary>Makes the library panic while holding the shared or exclusive lock (test hook).</summary>
-    internal unsafe void InvokeTestPanic(bool global)
+    internal void InvokeTestPanic(bool global)
     {
-        NativeBuffer output = default;
-        try
-        {
-            var status = (NativeStatus)NativeMethods.TestPanic(_handle, global ? 1u : 0u, &output);
-            throw Failure(status, output);
-        }
-        finally
-        {
-            NativeMethods.BufferFree(&output);
-        }
+        var status = (NativeStatus)NativeMethods.TestPanic(_handle, global ? 1u : 0u, out var message);
+        throw Failure(status, message);
     }
 
-    private unsafe ConversionOutcome ConvertCore(string latex, MathDisplay display, bool globalState)
+    private ConversionOutcome ConvertCore(string latex, MathDisplay display, bool globalState)
     {
         ArgumentNullException.ThrowIfNull(latex);
         ObjectDisposedException.ThrowIf(_handle.IsClosed, this);
         var flags = (uint)ConversionHelpers.Flags(display, globalState);
 
-        var byteCount = Encoding.UTF8.GetByteCount(latex);
-        byte[]? rented = null;
-        var utf8 = byteCount <= StackallocThreshold
-            ? stackalloc byte[StackallocThreshold]
-            : (rented = ArrayPool<byte>.Shared.Rent(byteCount));
-        NativeBuffer output = default;
-        try
+        var status = (NativeStatus)NativeMethods.Convert(_handle, latex, (nuint)latex.Length, flags, out var result, out var warnings);
+        return status switch
         {
-            var length = Encoding.UTF8.GetBytes(latex, utf8);
-            uint warnings = 0;
-            int status;
-            fixed (byte* p = utf8)
-            {
-                status = NativeMethods.Convert(_handle, p, (nuint)length, flags, &output, &warnings);
-            }
-
-            return (NativeStatus)status switch
-            {
-                NativeStatus.Ok => new ConversionResult(Encoding.UTF8.GetString(output.Span), (ConversionWarnings)warnings),
-                NativeStatus.LatexError => JsonContract.ParseLatexError(output.Span.ToArray()),
-                var other => throw Failure(other, output),
-            };
-        }
-        finally
-        {
-            NativeMethods.BufferFree(&output);
-            if (rented is not null)
-            {
-                ArrayPool<byte>.Shared.Return(rented);
-            }
-        }
+            NativeStatus.Ok => new ConversionOutcome.Success(new ConversionResult(result ?? "", (ConversionWarnings)warnings)),
+            NativeStatus.LatexError => new ConversionOutcome.Failure(JsonContract.ParseLatexError(result!)),
+            _ => throw Failure(status, result),
+        };
     }
 
-    private static MathCoreException Failure(NativeStatus status, NativeBuffer output)
-    {
-        var message = Encoding.UTF8.GetString(output.Span);
-        return status == NativeStatus.Panic
-            ? new MathCoreEngineException(EngineFailure.Panic, $"math-core panicked: {message}", message)
-            : new MathCoreException($"math-core native library returned {status}: {message}");
-    }
+    private static MathCoreException Failure(NativeStatus status, string? message) => status == NativeStatus.Panic
+        ? new MathCoreEngineException(EngineFailure.Panic, $"math-core panicked: {message}", message)
+        : new MathCoreException($"math-core native library returned {status}: {message}");
 }

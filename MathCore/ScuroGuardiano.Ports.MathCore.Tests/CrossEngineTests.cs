@@ -3,17 +3,17 @@ namespace ScuroGuardiano.Ports.MathCore.Tests;
 /// <summary>Both engines wrap the same Rust code, so their output must be identical.</summary>
 public sealed class CrossEngineTests : IDisposable
 {
-    private static readonly MathCoreOptions s_options = new()
+    private static readonly MathCoreOptions Options = new()
     {
         PrettyPrint = PrettyPrint.Auto,
         Annotation = true,
         Macros = [new("RR", @"\mathbb{R}"), new("vec", @"\mathbf{#1}")],
     };
 
-    private readonly Native.LatexToMathML _native = new(s_options);
-    private readonly Wasm.LatexToMathML _wasm = new(s_options);
+    private readonly Native.LatexToMathML _native = new(Options);
+    private readonly Wasm.LatexToMathML _wasm = new(Options);
 
-    private static readonly string[] s_corpus =
+    private static readonly string[] CorpusInputs =
     [
         "x",
         @"x = \frac{ - b \pm \sqrt{ b^2 - 4 a c } }{ 2 a }",
@@ -27,9 +27,12 @@ public sealed class CrossEngineTests : IDisposable
         @"\frac{",
         @"\nosuchcmd",
         @"a < b \text{<script>}",
+        "a\0b", // NUL inside the input: passed with an explicit length, rejected by math-core
+        "a\uD800b", // lone surrogate: U+FFFD in both engines
+        "\uD835\uDD38 + \\nosuchcmd", // surrogate pair before an error: UTF-16 span
     ];
 
-    public static TheoryData<string> Corpus => [.. s_corpus];
+    public static TheoryData<string> Corpus => [.. CorpusInputs];
 
     public void Dispose()
     {
@@ -54,7 +57,7 @@ public sealed class CrossEngineTests : IDisposable
     [Fact]
     public void Engines_produce_identical_batches()
     {
-        LatexSnippet[] snippets = [.. s_corpus.Select(latex => new LatexSnippet(latex, MathDisplay.Block))];
+        LatexSnippet[] snippets = [.. CorpusInputs.Select(latex => new LatexSnippet(latex, MathDisplay.Block))];
 
         Assert.Equal(_wasm.ConvertAll(snippets), _native.ConvertAll(snippets));
     }

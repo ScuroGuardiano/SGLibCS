@@ -3,20 +3,28 @@
 //!
 //! # ABI
 //!
-//! Pointers are real process pointers; lengths are `usize`. Strings are UTF-8 and never
-//! NUL-terminated. Every function that can fail returns a `Status` (`i32`) and hands its payload
-//! back as an [`McnBuffer`] owned by this library, which the caller must release with
-//! [`mcn_buffer_free`].
+//! The ABI is shaped so the .NET side can leave all marshalling to the runtime:
 //!
-//! | export                                                    | meaning                                  |
-//! |-----------------------------------------------------------|------------------------------------------|
-//! | `mcn_abi_version() -> u32`                                | [`ABI_VERSION`], checked by the host     |
-//! | `mcn_converter_new(cfg, len, max_stack, *handle, *out)`   | JSON `ConfigDto` in; new handle out      |
-//! | `mcn_converter_free(handle)`                              | drop a converter                         |
-//! | `mcn_convert(handle, latex, len, flags, *out, *aux)`      | MathML (or error JSON) out; warnings in `aux` |
-//! | `mcn_convert_all(handle, json, len, *out)`                | JSON array in, JSON array out            |
-//! | `mcn_reset_global_state(handle, *out)`                    | reset equation counter, labels, macros   |
-//! | `mcn_buffer_free(*buffer)`                                | release a payload                        |
+//! * LaTeX comes in as **UTF-16** (`*const u16` + length in code units): .NET pins the `string` and
+//!   passes its characters as they are, without copying or transcoding. An explicit length (rather
+//!   than NUL termination) keeps a NUL inside the input, which math-core then rejects as usual.
+//! * JSON (configuration, batches) comes in as UTF-8 bytes + length (a pinned `ReadOnlySpan<byte>`).
+//! * Results go out as **NUL-terminated UTF-8** strings allocated here (`*mut *mut c_char`), which
+//!   the host turns into a `string` and releases with [`mcn_string_free`]. They never contain an
+//!   interior NUL: math-core rejects NUL in input, and JSON escapes it.
+//!
+//! | export                                                        | meaning                                       |
+//! |---------------------------------------------------------------|-----------------------------------------------|
+//! | `mcn_abi_version() -> u32`                                    | [`ABI_VERSION`], checked by the host          |
+//! | `mcn_converter_new(cfg, len, max_stack, *handle, *message)`   | JSON `ConfigDto` in; new handle out           |
+//! | `mcn_converter_free(handle)`                                  | drop a converter                              |
+//! | `mcn_convert(handle, latex, len, flags, *result, *warnings)`  | UTF-16 LaTeX in; MathML (or error JSON) out   |
+//! | `mcn_convert_all(handle, json, len, *result)`                 | JSON array in, JSON array out                 |
+//! | `mcn_reset_global_state(handle, *message)`                    | reset equation counter, labels, macros        |
+//! | `mcn_string_free(string)`                                     | release a string returned by this library     |
+//!
+//! Every function that can fail returns a `Status` (`i32`). Its payload (result, error JSON or
+//! message) is written to the `*mut *mut c_char` out-parameter, or null when there is none.
 //!
 //! # Safety net
 //!
@@ -31,7 +39,7 @@
 //!   left for the input at hand; see [`stack_needed`].
 
 use std::cell::RefCell;
-use std::mem::ManuallyDrop;
+use std::ffi::{CString, c_char};
 use std::panic::{self, AssertUnwindSafe};
 use std::ptr;
 use std::sync::{Once, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
@@ -43,33 +51,7 @@ use math_core_shim::{
 };
 
 /// Bumped whenever the ABI described in the module docs changes incompatibly.
-pub const ABI_VERSION: u32 = 1;
-
-/// A byte buffer allocated by this library. Release it with [`mcn_buffer_free`].
-#[repr(C)]
-#[derive(Debug)]
-pub struct McnBuffer {
-    pub ptr: *mut u8,
-    pub len: usize,
-    pub cap: usize,
-}
-
-impl McnBuffer {
-    const EMPTY: Self = Self {
-        ptr: ptr::null_mut(),
-        len: 0,
-        cap: 0,
-    };
-
-    fn from_vec(v: Vec<u8>) -> Self {
-        let mut v = ManuallyDrop::new(v);
-        Self {
-            ptr: v.as_mut_ptr(),
-            len: v.len(),
-            cap: v.capacity(),
-        }
-    }
-}
+pub const ABI_VERSION: u32 = 2;
 
 /// A converter shared between threads. Handles given to the host are `Box<Converter>` pointers.
 pub struct Converter {
@@ -173,9 +155,22 @@ fn install_panic_hook() {
     });
 }
 
+/// Turns a payload into a C string for the host; null for an empty payload. Interior NULs (which
+/// the payloads never contain, see the module docs) would be replaced by U+FFFD.
+fn into_c_string(payload: Vec<u8>) -> *mut c_char {
+    if payload.is_empty() {
+        return ptr::null_mut();
+    }
+    let string = CString::new(payload).unwrap_or_else(|e| {
+        let cleaned = String::from_utf8_lossy(&e.into_vec()).replace('\0', "\u{FFFD}");
+        CString::new(cleaned).expect("NULs were replaced")
+    });
+    string.into_raw()
+}
+
 /// Runs `f`, converts a panic into a [`Status::Panic`] reply, and hands the payload and the
 /// auxiliary value to the caller. Never unwinds.
-fn guarded(out: *mut McnBuffer, aux: *mut u32, f: impl FnOnce() -> Reply) -> i32 {
+fn guarded(out: *mut *mut c_char, aux: *mut u32, f: impl FnOnce() -> Reply) -> i32 {
     install_panic_hook();
     let (status, payload, aux_value) = match panic::catch_unwind(AssertUnwindSafe(f)) {
         Ok(reply) => reply,
@@ -191,7 +186,7 @@ fn guarded(out: *mut McnBuffer, aux: *mut u32, f: impl FnOnce() -> Reply) -> i32
     // SAFETY: the host passes valid, writable pointers or null.
     unsafe {
         if !out.is_null() {
-            *out = McnBuffer::from_vec(payload);
+            *out = into_c_string(payload);
         }
         if !aux.is_null() {
             *aux = aux_value;
@@ -210,7 +205,7 @@ fn bad_handle() -> Reply {
 
 /// # Safety
 /// `ptr..ptr+len` must be readable (or `len == 0`).
-unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> &'a [u8] {
+unsafe fn slice<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
     if len == 0 || ptr.is_null() {
         &[]
     } else {
@@ -229,26 +224,26 @@ pub extern "C" fn mcn_abi_version() -> u32 {
 }
 
 /// Creates a converter from a JSON `ConfigDto`. `max_stack` bounds the stack of one call
-/// (0 = run on the caller's stack only).
+/// (0 = run on the caller's stack only). On failure, `message` receives the error.
 ///
 /// # Safety
-/// `cfg..cfg+len` must be readable; `out_handle` and `out` must be writable or null.
+/// `cfg..cfg+len` must be readable; `out_handle` and `message` must be writable or null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn mcn_converter_new(
     cfg: *const u8,
     len: usize,
     max_stack: usize,
     out_handle: *mut *mut Converter,
-    out: *mut McnBuffer,
+    message: *mut *mut c_char,
 ) -> i32 {
     if out_handle.is_null() {
-        return guarded(out, ptr::null_mut(), || math_core_shim::invalid("out_handle is null"));
+        return guarded(message, ptr::null_mut(), || math_core_shim::invalid("out_handle is null"));
     }
     // SAFETY: checked above.
     unsafe { *out_handle = ptr::null_mut() };
-    guarded(out, ptr::null_mut(), || {
+    guarded(message, ptr::null_mut(), || {
         // SAFETY: guaranteed by the caller.
-        let json = unsafe { bytes(cfg, len) };
+        let json = unsafe { slice(cfg, len) };
         let dto = match parse_config(json) {
             Ok(dto) => dto,
             Err(reply) => return reply,
@@ -286,28 +281,32 @@ pub unsafe extern "C" fn mcn_converter_free(handle: *mut Converter) {
     }
 }
 
-/// Converts one snippet. `flags`: `FLAG_BLOCK` and/or `FLAG_GLOBAL_STATE`. Warning bits go to `aux`.
+/// Converts one snippet given as UTF-16 (`len` code units; lone surrogates become U+FFFD).
+/// `flags`: `FLAG_BLOCK` and/or `FLAG_GLOBAL_STATE`. `result` receives the MathML or the error
+/// JSON, `warnings` the warning bits.
 ///
 /// # Safety
-/// `handle` must be live; `latex..latex+len` readable; `out`/`aux` writable or null.
+/// `handle` must be live; `latex..latex+len` readable; `result`/`warnings` writable or null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn mcn_convert(
     handle: *const Converter,
-    latex: *const u8,
+    latex: *const u16,
     len: usize,
     flags: u32,
-    out: *mut McnBuffer,
-    aux: *mut u32,
+    result: *mut *mut c_char,
+    warnings: *mut u32,
 ) -> i32 {
-    guarded(out, aux, || {
+    guarded(result, warnings, || {
         // SAFETY: guaranteed by the caller.
         let Some(conv) = (unsafe { handle.as_ref() }) else {
             return bad_handle();
         };
         // SAFETY: guaranteed by the caller.
-        let input = unsafe { bytes(latex, len) };
-        on_large_stack(conv.stack_for(input, flags & FLAG_GLOBAL_STATE != 0), || {
-            if flags & FLAG_GLOBAL_STATE != 0 {
+        let input = String::from_utf16_lossy(unsafe { slice(latex, len) });
+        let input = input.as_bytes();
+        let global = flags & FLAG_GLOBAL_STATE != 0;
+        on_large_stack(conv.stack_for(input, global), || {
+            if global {
                 convert_global(&mut conv.write(), input, flags)
             } else {
                 convert_local(&conv.read(), input, flags)
@@ -316,33 +315,36 @@ pub unsafe extern "C" fn mcn_convert(
     })
 }
 
-/// Converts a batch (see `math_core_shim::convert_all`).
+/// Converts a batch (see `math_core_shim::convert_all`); `result` receives the JSON array.
 ///
 /// # Safety
-/// `handle` must be live; `json..json+len` readable; `out` writable or null.
+/// `handle` must be live; `json..json+len` readable; `result` writable or null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn mcn_convert_all(
     handle: *const Converter,
     json: *const u8,
     len: usize,
-    out: *mut McnBuffer,
+    result: *mut *mut c_char,
 ) -> i32 {
-    guarded(out, ptr::null_mut(), || {
+    guarded(result, ptr::null_mut(), || {
         // SAFETY: guaranteed by the caller.
         let Some(conv) = (unsafe { handle.as_ref() }) else {
             return bad_handle();
         };
         // SAFETY: guaranteed by the caller.
-        let input = unsafe { bytes(json, len) };
+        let input = unsafe { slice(json, len) };
         on_large_stack(conv.stack_for(input, false), || convert_all(&conv.read(), input))
     })
 }
 
 /// # Safety
-/// `handle` must be live; `out` writable or null.
+/// `handle` must be live; `message` writable or null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn mcn_reset_global_state(handle: *const Converter, out: *mut McnBuffer) -> i32 {
-    guarded(out, ptr::null_mut(), || {
+pub unsafe extern "C" fn mcn_reset_global_state(
+    handle: *const Converter,
+    message: *mut *mut c_char,
+) -> i32 {
+    guarded(message, ptr::null_mut(), || {
         // SAFETY: guaranteed by the caller.
         let Some(conv) = (unsafe { handle.as_ref() }) else {
             return bad_handle();
@@ -352,35 +354,30 @@ pub unsafe extern "C" fn mcn_reset_global_state(handle: *const Converter, out: *
     })
 }
 
-/// Releases a payload and resets the buffer to empty. Safe to call on an empty buffer.
+/// Releases a string returned by this library (null is ignored).
 ///
 /// # Safety
-/// `buffer` must be null or point to an [`McnBuffer`] filled by this library.
+/// `string` must be null or come from this library, and not be used afterwards.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn mcn_buffer_free(buffer: *mut McnBuffer) {
-    // SAFETY: guaranteed by the caller.
-    let Some(b) = (unsafe { buffer.as_mut() }) else {
-        return;
-    };
-    if !b.ptr.is_null() {
-        // SAFETY: ptr/len/cap come from `McnBuffer::from_vec`.
-        drop(unsafe { Vec::from_raw_parts(b.ptr, b.len, b.cap) });
+pub unsafe extern "C" fn mcn_string_free(string: *mut c_char) {
+    if !string.is_null() {
+        // SAFETY: guaranteed by the caller; the pointer comes from `CString::into_raw`.
+        drop(unsafe { CString::from_raw(string) });
     }
-    *b = McnBuffer::EMPTY;
 }
 
 /// Test hook: panics while holding the converter's shared (`global == 0`) or exclusive lock, so
 /// the host can verify panic handling and recovery. Never called in normal use.
 ///
 /// # Safety
-/// `handle` must be live; `out` writable or null.
+/// `handle` must be live; `message` writable or null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn mcn_test_panic(
     handle: *const Converter,
     global: u32,
-    out: *mut McnBuffer,
+    message: *mut *mut c_char,
 ) -> i32 {
-    guarded(out, ptr::null_mut(), || {
+    guarded(message, ptr::null_mut(), || {
         // SAFETY: guaranteed by the caller.
         let Some(conv) = (unsafe { handle.as_ref() }) else {
             return bad_handle();
@@ -394,11 +391,11 @@ pub unsafe extern "C" fn mcn_test_panic(
         }
     })
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use math_core_shim::FLAG_BLOCK;
+    use std::ffi::CStr;
 
     struct Handle(*mut Converter);
 
@@ -406,32 +403,38 @@ mod tests {
     unsafe impl Send for Handle {}
     unsafe impl Sync for Handle {}
 
+    /// Takes ownership of a string returned by the library (as the .NET marshaller does).
+    fn take(string: *mut c_char) -> Option<String> {
+        if string.is_null() {
+            return None;
+        }
+        let text = unsafe { CStr::from_ptr(string) }.to_str().unwrap().to_owned();
+        unsafe { mcn_string_free(string) };
+        Some(text)
+    }
+
     impl Handle {
         fn new(cfg: &str, max_stack: usize) -> Self {
             let mut h = ptr::null_mut();
-            let mut out = McnBuffer::EMPTY;
-            let st = unsafe { mcn_converter_new(cfg.as_ptr(), cfg.len(), max_stack, &mut h, &mut out) };
-            unsafe { mcn_buffer_free(&mut out) };
-            assert_eq!(st, 0);
+            let mut message = ptr::null_mut();
+            let st = unsafe { mcn_converter_new(cfg.as_ptr(), cfg.len(), max_stack, &mut h, &mut message) };
+            assert_eq!(st, 0, "{:?}", take(message));
+            assert!(message.is_null());
             Self(h)
         }
 
         fn convert(&self, latex: &str, flags: u32) -> (i32, String, u32) {
-            let mut out = McnBuffer::EMPTY;
-            let mut aux = 0;
-            let st = unsafe { mcn_convert(self.0, latex.as_ptr(), latex.len(), flags, &mut out, &mut aux) };
-            let text = String::from_utf8_lossy(unsafe { bytes(out.ptr, out.len) }).into_owned();
-            unsafe { mcn_buffer_free(&mut out) };
-            assert!(out.ptr.is_null());
-            (st, text, aux)
+            let utf16: Vec<u16> = latex.encode_utf16().collect();
+            let mut result = ptr::null_mut();
+            let mut warnings = 0;
+            let st = unsafe { mcn_convert(self.0, utf16.as_ptr(), utf16.len(), flags, &mut result, &mut warnings) };
+            (st, take(result).unwrap_or_default(), warnings)
         }
 
         fn test_panic(&self, global: bool) -> (i32, String) {
-            let mut out = McnBuffer::EMPTY;
-            let st = unsafe { mcn_test_panic(self.0, global as u32, &mut out) };
-            let text = String::from_utf8_lossy(unsafe { bytes(out.ptr, out.len) }).into_owned();
-            unsafe { mcn_buffer_free(&mut out) };
-            (st, text)
+            let mut message = ptr::null_mut();
+            let st = unsafe { mcn_test_panic(self.0, global as u32, &mut message) };
+            (st, take(message).unwrap_or_default())
         }
     }
 
@@ -455,22 +458,50 @@ mod tests {
     }
 
     #[test]
+    fn utf16_input_with_surrogate_pairs_lone_surrogates_and_nul() {
+        let h = Handle::new("{}", DEFAULT_MAX_STACK);
+        // A surrogate pair (𝔸) arrives intact; spans are UTF-16 offsets.
+        let (st, err, _) = h.convert("𝔸 \\nosuchcmd", 0);
+        assert_eq!(st, Status::LatexError as i32);
+        assert!(err.contains("\"start\":3"), "{err}");
+        // A lone surrogate becomes U+FFFD, as in the Wasm engine.
+        let lone = [u16::from(b'a'), 0xD800, u16::from(b'b')];
+        let mut result = ptr::null_mut();
+        let st = unsafe { mcn_convert(h.0, lone.as_ptr(), lone.len(), 0, &mut result, ptr::null_mut()) };
+        assert_eq!((st, take(result).unwrap()), (0, "<math><mi>a</mi><mi>\u{FFFD}</mi><mi>b</mi></math>".to_owned()));
+        // A NUL is part of the input (explicit length), so math-core rejects it like everywhere else.
+        let (st, err, _) = h.convert("a\0b", 0);
+        assert_eq!(st, Status::LatexError as i32);
+        assert!(err.contains("\\u0000"), "{err}");
+    }
+
+    #[test]
     fn macro_error_from_constructor() {
         let cfg = r#"{"macros":[["bad","\\nosuchcmd"]]}"#;
         let mut h = ptr::null_mut();
-        let mut out = McnBuffer::EMPTY;
-        let st = unsafe { mcn_converter_new(cfg.as_ptr(), cfg.len(), 0, &mut h, &mut out) };
+        let mut message = ptr::null_mut();
+        let st = unsafe { mcn_converter_new(cfg.as_ptr(), cfg.len(), 0, &mut h, &mut message) };
         assert_eq!(st, Status::MacroError as i32);
         assert!(h.is_null());
-        unsafe { mcn_buffer_free(&mut out) };
+        assert!(take(message).unwrap().contains("\"name\":\"bad\""));
     }
 
     #[test]
     fn null_handle_is_reported_not_crashed() {
-        let mut out = McnBuffer::EMPTY;
-        let st = unsafe { mcn_convert(ptr::null(), b"x".as_ptr(), 1, 0, &mut out, ptr::null_mut()) };
+        let mut result = ptr::null_mut();
+        let x = [u16::from(b'x')];
+        let st = unsafe { mcn_convert(ptr::null(), x.as_ptr(), 1, 0, &mut result, ptr::null_mut()) };
         assert_eq!(st, Status::InvalidHandle as i32);
-        unsafe { mcn_buffer_free(&mut out) };
+        assert!(take(result).is_some());
+    }
+
+    #[test]
+    fn empty_payload_is_null_and_free_accepts_null() {
+        let h = Handle::new("{}", DEFAULT_MAX_STACK);
+        let mut message = ptr::null_mut();
+        assert_eq!(unsafe { mcn_reset_global_state(h.0, &mut message) }, 0);
+        assert!(message.is_null());
+        unsafe { mcn_string_free(ptr::null_mut()) };
     }
 
     #[test]

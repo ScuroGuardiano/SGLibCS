@@ -94,9 +94,8 @@ public abstract class StateTests<TEngine> : IDisposable
         Assert.Equal(4, outcomes.Count);
         var rendered = outcomes.Select(o => o switch
         {
-            ConversionResult ok => ok.MathML,
-            LatexError err => "ERROR: " + err.Message,
-            null => throw new InvalidOperationException(),
+            ConversionOutcome.Success(var ok) => ok.MathML,
+            ConversionOutcome.Failure(var err) => "ERROR: " + err.Message,
         }).ToArray();
 
         Assert.Contains("(2)", rendered[0], StringComparison.Ordinal); // forward reference to equation 2

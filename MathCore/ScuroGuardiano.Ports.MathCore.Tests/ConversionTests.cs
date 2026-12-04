@@ -91,9 +91,8 @@ public abstract class ConversionTests<TEngine> : IDisposable
         var outcome = TEngine.TryToMathML(@"\frac{");
         var message = outcome switch
         {
-            ConversionResult ok => ok.MathML,
-            LatexError err => err.Message,
-            null => throw new InvalidOperationException(),
+            ConversionOutcome.Success(var ok) => ok.MathML,
+            ConversionOutcome.Failure(var err) => err.Message,
         };
         Assert.Contains("end of input", message, StringComparison.Ordinal);
     }

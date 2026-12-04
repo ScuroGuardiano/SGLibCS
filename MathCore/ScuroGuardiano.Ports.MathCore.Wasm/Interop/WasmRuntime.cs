@@ -16,10 +16,10 @@ internal static class WasmRuntime
     /// <summary>How often the engine's epoch is incremented while a timeout is in use.</summary>
     internal static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(10);
 
-    private static readonly Lazy<(Engine Engine, Module Module)> s_runtime =
+    private static readonly Lazy<(Engine Engine, Module Module)> LazyRuntime =
         new(Create, LazyThreadSafetyMode.ExecutionAndPublication);
 
-    private static readonly Lock s_tickerLock = new();
+    private static readonly Lock TickerLock = new();
     private static Timer? s_ticker;
     private static int s_tickerUsers;
 
@@ -33,9 +33,9 @@ internal static class WasmRuntime
     /// </summary>
     internal static bool UseSignalsBasedTraps { get; } = !OperatingSystem.IsWindows();
 
-    internal static Engine Engine => s_runtime.Value.Engine;
+    internal static Engine Engine => LazyRuntime.Value.Engine;
 
-    internal static Module Module => s_runtime.Value.Module;
+    internal static Module Module => LazyRuntime.Value.Module;
 
     private static (Engine, Module) Create()
     {
@@ -66,7 +66,7 @@ internal static class WasmRuntime
     /// <summary>Starts the epoch ticker if this is its first user.</summary>
     internal static void AcquireTicker()
     {
-        lock (s_tickerLock)
+        lock (TickerLock)
         {
             if (s_tickerUsers++ == 0)
             {
@@ -79,7 +79,7 @@ internal static class WasmRuntime
     /// <summary>Stops the epoch ticker when its last user goes away.</summary>
     internal static void ReleaseTicker()
     {
-        lock (s_tickerLock)
+        lock (TickerLock)
         {
             if (--s_tickerUsers == 0)
             {

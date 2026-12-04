@@ -1,4 +1,3 @@
-using System.Diagnostics;
 
 namespace ScuroGuardiano.Ports.MathCore.Internal;
 
@@ -26,9 +25,8 @@ internal static class ConversionHelpers
     /// <summary>Returns the result or throws <see cref="LatexConversionException"/>.</summary>
     public static ConversionResult Unwrap(ConversionOutcome outcome, string latex) => outcome switch
     {
-        ConversionResult ok => ok,
-        LatexError err => throw new LatexConversionException(err, latex),
-        null => throw new UnreachableException("Empty conversion outcome."),
+        ConversionOutcome.Success(var result) => result,
+        ConversionOutcome.Failure(var error) => throw new LatexConversionException(error, latex),
     };
 
     /// <summary>Splits an outcome into the out parameters of <c>TryConvert</c>.</summary>
@@ -36,9 +34,8 @@ internal static class ConversionHelpers
     {
         (result, error) = outcome switch
         {
-            ConversionResult ok => (ok, (LatexError?)null),
-            LatexError err => ((ConversionResult?)null, err),
-            null => throw new UnreachableException("Empty conversion outcome."),
+            ConversionOutcome.Success(var ok) => (ok, (LatexError?)null),
+            ConversionOutcome.Failure(var err) => ((ConversionResult?)null, err),
         };
         return result is not null;
     }

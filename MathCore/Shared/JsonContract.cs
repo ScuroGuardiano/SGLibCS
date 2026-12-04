@@ -84,27 +84,38 @@ internal static class JsonContract
         return buffer;
     }
 
-    public static LatexError ParseLatexError(byte[] json)
+    // The Wasm engine reads payloads as UTF-8 bytes from module memory; the native engine gets
+    // strings from the P/Invoke marshaller. Hence a byte[] and a string overload of each parser.
+    public static LatexError ParseLatexError(byte[] json) => Read(JsonDocument.Parse(json), ReadLatexError);
+
+    public static LatexError ParseLatexError(string json) => Read(JsonDocument.Parse(json), ReadLatexError);
+
+    public static MacroDefinitionException ParseMacroError(byte[] json) => Read(JsonDocument.Parse(json), ReadMacroError);
+
+    public static MacroDefinitionException ParseMacroError(string json) => Read(JsonDocument.Parse(json), ReadMacroError);
+
+    public static ConversionOutcome[] ParseOutcomes(byte[] json, int expectedCount) =>
+        Read(JsonDocument.Parse(json), root => ReadOutcomes(root, expectedCount));
+
+    public static ConversionOutcome[] ParseOutcomes(string json, int expectedCount) =>
+        Read(JsonDocument.Parse(json), root => ReadOutcomes(root, expectedCount));
+
+    private static T Read<T>(JsonDocument document, Func<JsonElement, T> read)
     {
-        using var doc = JsonDocument.Parse(json);
-        return ReadLatexError(doc.RootElement);
+        using (document)
+        {
+            return read(document.RootElement);
+        }
     }
 
-    public static MacroDefinitionException ParseMacroError(byte[] json)
-    {
-        using var doc = JsonDocument.Parse(json);
-        var root = doc.RootElement;
-        return new MacroDefinitionException(
-            root.GetProperty("index").GetInt32(),
-            root.GetProperty("name").GetString() ?? "",
-            root.GetProperty("definition").GetString() ?? "",
-            ReadLatexError(root.GetProperty("error")));
-    }
+    private static MacroDefinitionException ReadMacroError(JsonElement root) => new(
+        root.GetProperty("index").GetInt32(),
+        root.GetProperty("name").GetString() ?? "",
+        root.GetProperty("definition").GetString() ?? "",
+        ReadLatexError(root.GetProperty("error")));
 
-    public static ConversionOutcome[] ParseOutcomes(byte[] json, int expectedCount)
+    private static ConversionOutcome[] ReadOutcomes(JsonElement array, int expectedCount)
     {
-        using var doc = JsonDocument.Parse(json);
-        var array = doc.RootElement;
         if (array.GetArrayLength() != expectedCount)
         {
             throw new InvalidOperationException(
@@ -116,10 +127,10 @@ internal static class JsonContract
         foreach (var item in array.EnumerateArray())
         {
             outcomes[i++] = item.TryGetProperty("error", out var error)
-                ? ReadLatexError(error)
-                : new ConversionResult(
+                ? new ConversionOutcome.Failure(ReadLatexError(error))
+                : new ConversionOutcome.Success(new ConversionResult(
                     item.GetProperty("mathml").GetString() ?? "",
-                    (ConversionWarnings)item.GetProperty("warnings").GetInt32());
+                    (ConversionWarnings)item.GetProperty("warnings").GetInt32()));
         }
 
         return outcomes;

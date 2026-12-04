@@ -140,8 +140,8 @@ public sealed class LatexToMathML : ILatexToMathML
         var flags = ConversionHelpers.Flags(display, globalState);
         return Run<ConversionOutcome>(sandbox => sandbox.Convert(_handle, latex, flags) switch
         {
-            NativeStatus.Ok => new ConversionResult(sandbox.ReadPayloadString(), (ConversionWarnings)sandbox.LastAux),
-            NativeStatus.LatexError => JsonContract.ParseLatexError(sandbox.ReadPayloadBytes()),
+            NativeStatus.Ok => new ConversionOutcome.Success(new ConversionResult(sandbox.ReadPayloadString(), (ConversionWarnings)sandbox.LastAux)),
+            NativeStatus.LatexError => new ConversionOutcome.Failure(JsonContract.ParseLatexError(sandbox.ReadPayloadBytes())),
             var other => throw Unexpected(sandbox, other),
         });
     }

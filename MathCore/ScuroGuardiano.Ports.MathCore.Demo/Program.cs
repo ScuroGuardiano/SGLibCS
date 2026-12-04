@@ -52,9 +52,8 @@ var body = string.Join("\n", converter.ConvertAll(document).Select((outcome, i) 
     var (latex, display) = document[i];
     var rendered = outcome switch
     {
-        ConversionResult ok => ok.MathML,
-        LatexError err => err.Html,
-        null => "",
+        ConversionOutcome.Success(var ok) => ok.MathML,
+        ConversionOutcome.Failure(var err) => err.Html,
     };
     return $"""
         <section>
