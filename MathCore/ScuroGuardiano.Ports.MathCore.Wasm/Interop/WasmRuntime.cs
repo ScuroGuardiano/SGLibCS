@@ -20,8 +20,8 @@ internal static class WasmRuntime
         new(Create, LazyThreadSafetyMode.ExecutionAndPublication);
 
     private static readonly Lock TickerLock = new();
-    private static Timer? s_ticker;
-    private static int s_tickerUsers;
+    private static Timer? _sTicker;
+    private static int _sTickerUsers;
 
     /// <summary>
     /// Whether Wasmtime may detect traps through hardware exceptions (guard pages for out-of-bounds
@@ -68,10 +68,10 @@ internal static class WasmRuntime
     {
         lock (TickerLock)
         {
-            if (s_tickerUsers++ == 0)
+            if (_sTickerUsers++ == 0)
             {
                 var engine = Engine;
-                s_ticker = new Timer(static e => ((Engine)e!).IncrementEpoch(), engine, TickInterval, TickInterval);
+                _sTicker = new Timer(static e => ((Engine)e!).IncrementEpoch(), engine, TickInterval, TickInterval);
             }
         }
     }
@@ -81,10 +81,10 @@ internal static class WasmRuntime
     {
         lock (TickerLock)
         {
-            if (--s_tickerUsers == 0)
+            if (--_sTickerUsers == 0)
             {
-                s_ticker?.Dispose();
-                s_ticker = null;
+                _sTicker?.Dispose();
+                _sTicker = null;
             }
         }
     }
