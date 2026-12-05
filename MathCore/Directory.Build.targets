@@ -1,0 +1,16 @@
+<Project>
+
+  <!--
+    Pack project references as exact-version dependencies ([0.9.0] instead of >= 0.9.0): the engine
+    packages use internals of ScuroGuardiano.Ports.MathCore, which may change in any release.
+    NuGet has no switch for this (NuGet/Home#5556); this adjusts the item it packs from.
+  -->
+  <Target Name="MathCoreExactProjectReferenceVersions" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_MathCoreExactVersions Include="@(_ProjectReferencesWithVersions)" ProjectVersion="[%(_ProjectReferencesWithVersions.ProjectVersion)]" />
+      <_ProjectReferencesWithVersions Remove="@(_ProjectReferencesWithVersions)" />
+      <_ProjectReferencesWithVersions Include="@(_MathCoreExactVersions)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

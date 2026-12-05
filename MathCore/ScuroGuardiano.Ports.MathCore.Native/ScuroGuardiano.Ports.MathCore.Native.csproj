@@ -1,0 +1,72 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ScuroGuardiano.Ports.MathCore.Native</RootNamespace>
+    <PackageId>ScuroGuardiano.Ports.MathCore.Native</PackageId>
+    <Description>LaTeX to MathML Core for .NET: the Rust math-core crate as a native library called through P/Invoke (linux, macOS, Windows; x64 and arm64). Same API as ScuroGuardiano.Ports.MathCore.Wasm.</Description>
+    <PackageTags>latex;mathml;math;tex;native;pinvoke</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../LICENSE" Pack="true" PackagePath="" />
+    <None Include="../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" />
+    <None Include="../README.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <!--
+    rust/native is compiled for the machine that builds (cargo, release profile) and copied next to
+    the assembly, so tests and project references work locally.
+
+    Packing: by default only that one library goes into runtimes/<host RID>/native/. To pack every
+    platform, put the prebuilt libraries in a directory laid out as <RID>/<file>, e.g.
+    linux-x64/libmath_core_native.so, win-arm64/math_core_native.dll, and pass
+    -p:MathCoreNativeLibsDir=that/directory (CI does this). -p:BuildMathCoreNative=false skips cargo.
+  -->
+  <PropertyGroup>
+    <BuildMathCoreNative Condition="'$(BuildMathCoreNative)' == ''">true</BuildMathCoreNative>
+    <MathCoreNativeFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">math_core_native.dll</MathCoreNativeFile>
+    <MathCoreNativeFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">libmath_core_native.dylib</MathCoreNativeFile>
+    <MathCoreNativeFile Condition="'$(MathCoreNativeFile)' == ''">libmath_core_native.so</MathCoreNativeFile>
+    <MathCoreNativeLib Condition="'$(MathCoreNativeLib)' == ''">$(MathCoreRustDir)target/release/$(MathCoreNativeFile)</MathCoreNativeLib>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MathCoreNativeInput Include="$(MathCoreRustDir)shim/src/**/*.rs;$(MathCoreRustDir)native/src/**/*.rs;$(MathCoreRustDir)**/Cargo.toml;$(MathCoreRustDir)Cargo.lock" Exclude="$(MathCoreRustDir)target/**" />
+  </ItemGroup>
+
+  <Target Name="BuildMathCoreNative"
+          BeforeTargets="PrepareForBuild"
+          Condition="'$(BuildMathCoreNative)' == 'true'"
+          Inputs="@(MathCoreNativeInput)"
+          Outputs="$(MathCoreNativeLib)">
+    <Exec Command="cargo build --locked --release -p math_core_native" WorkingDirectory="$(MathCoreRustDir)" />
+    <Touch Files="$(MathCoreNativeLib)" />
+  </Target>
+
+  <!-- Host library next to the assembly (and next to apps that reference this project). -->
+  <Target Name="AddMathCoreNativeLib" BeforeTargets="AssignTargetPaths" AfterTargets="BuildMathCoreNative">
+    <ItemGroup Condition="Exists('$(MathCoreNativeLib)')">
+      <None Include="$(MathCoreNativeLib)" Link="$(MathCoreNativeFile)" CopyToOutputDirectory="PreserveNewest" Pack="false" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Libraries in the package: either all prebuilt ones, or just the host's. -->
+  <ItemGroup Condition="'$(MathCoreNativeLibsDir)' != ''">
+    <None Include="$(MathCoreNativeLibsDir)/**/*math_core_native.*" Pack="true" PackagePath="runtimes/%(RecursiveDir)native/%(Filename)%(Extension)" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MathCoreNativeLibsDir)' == ''">
+    <None Include="$(MathCoreNativeLib)" Pack="true" PackagePath="runtimes/$(NETCoreSdkRuntimeIdentifier)/native/" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../ScuroGuardiano.Ports.MathCore/ScuroGuardiano.Ports.MathCore.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ScuroGuardiano.Ports.MathCore.Tests" />
+  </ItemGroup>
+
+</Project>

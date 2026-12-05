@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Usage: ./build.sh [build|test|pack|publish-demo]
+set -euo pipefail
+cd "$(dirname "$0")"
+
+rustup target list --installed | grep -qx wasm32-wasip1 || rustup target add wasm32-wasip1
+
+case "${1:-build}" in
+  build)
+    dotnet build MathCore.slnx -c Release
+    ;;
+  test)
+    (cd rust && cargo test --locked --workspace && cargo test --locked --workspace --release)
+    dotnet test --project ScuroGuardiano.Ports.MathCore.Tests
+    ;;
+  pack)
+    # The Native package gets only this machine's library; CI packs all platforms.
+    for p in ScuroGuardiano.Ports.MathCore ScuroGuardiano.Ports.MathCore.Native ScuroGuardiano.Ports.MathCore.Wasm; do
+      dotnet pack "$p" -c Release -o artifacts
+    done
+    ;;
+  publish-demo)
+    dotnet publish ScuroGuardiano.Ports.MathCore.Demo -c Release -r "${RID:-linux-x64}"
+    ;;
+  *)
+    echo "usage: $0 [build|test|pack|publish-demo]" >&2
+    exit 2
+    ;;
+esac

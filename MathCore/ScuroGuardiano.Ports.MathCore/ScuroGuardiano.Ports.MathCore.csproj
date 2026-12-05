@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ScuroGuardiano.Ports.MathCore</RootNamespace>
+    <PackageId>ScuroGuardiano.Ports.MathCore</PackageId>
+    <Description>Shared API of ScuroGuardiano.Ports.MathCore.Native and ScuroGuardiano.Ports.MathCore.Wasm (LaTeX to MathML Core with the Rust math-core crate): options, results, exceptions and the ILatexToMathML interface. Reference one of the engine packages to convert.</Description>
+    <PackageTags>latex;mathml;math;tex</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../LICENSE" Pack="true" PackagePath="" />
+    <None Include="../README.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <!-- The engines use the internal JSON contract and helpers (Internal/). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="ScuroGuardiano.Ports.MathCore.Native" />
+    <InternalsVisibleTo Include="ScuroGuardiano.Ports.MathCore.Wasm" />
+  </ItemGroup>
+
+</Project>

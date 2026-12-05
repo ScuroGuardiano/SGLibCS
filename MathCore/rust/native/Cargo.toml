@@ -1,0 +1,19 @@
+[package]
+name = "math_core_native"
+description = "math-core as a native C-ABI library for ScuroGuardiano.Ports.MathCore.Native (P/Invoke)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+# cdylib -> libmath_core_native.so / libmath_core_native.dylib / math_core_native.dll
+# rlib   -> lets `cargo test` exercise the ABI.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+math-core.workspace = true
+math_core_shim.workspace = true
+stacker.workspace = true
