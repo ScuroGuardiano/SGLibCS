@@ -107,8 +107,22 @@ public sealed class LatexToMathML : ILatexToMathML
     public void ResetGlobalState() =>
         Run(sandbox => Expect(sandbox, sandbox.ResetGlobalState(_handle), NativeStatus.Ok));
 
+    /// <summary>
+    /// Releases the sandbox of a converter that was not disposed. Needed for more than tidiness:
+    /// Wasmtime keeps the WASI stderr callback (and through it the sandbox and its store) alive
+    /// with a GC handle until the store is deleted, so the store's own finalizer never runs. This
+    /// object is not reachable from there, so its finalizer does run, and also releases the ticker.
+    /// </summary>
+    ~LatexToMathML() => Release();
+
     /// <summary>Releases the sandbox.</summary>
     public void Dispose()
+    {
+        Release();
+        GC.SuppressFinalize(this);
+    }
+
+    private void Release()
     {
         lock (_lock)
         {

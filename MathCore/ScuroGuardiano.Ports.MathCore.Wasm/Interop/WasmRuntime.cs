@@ -37,6 +37,18 @@ internal static class WasmRuntime
 
     internal static Module Module => LazyRuntime.Value.Module;
 
+    /// <summary>Number of converters that currently hold the epoch ticker.</summary>
+    internal static int TickerUsers
+    {
+        get
+        {
+            lock (TickerLock)
+            {
+                return _sTickerUsers;
+            }
+        }
+    }
+
     private static (Engine, Module) Create()
     {
         // Epoch interruption is cheap (a load + compare at loop headers and function entries) and
