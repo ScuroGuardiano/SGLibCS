@@ -1,105 +1,225 @@
-# Publishes a single NuGet package when a GitHub release is published.
+# Releases a library when its version tag is pushed: builds and packs it, creates a GitHub release
+# with the packages attached, then pushes them to nuget.org.
 #
-# Release tag format: <PackageId>/v<version>, e.g. ScuroGuardiano.Slugify/v1.0.0
-# Only the package named in the tag is built and pushed, and only if it's listed in the
-# "Resolve package" step below. A release of anything else is ignored.
+# Tag format: ScuroGuardiano.<Lib>/v<major>.<minor>.<patch>[.<revision>][-<prerelease>]
+#   e.g. ScuroGuardiano.MathCore/v0.9.0.0
+# The tag's version overrides the one in the project files. <Lib> is mapped to what gets built in
+# the "Resolve library" step, and the tagged commit has to be on master.
+#
+# NuGet normalizes versions, so a zero revision is dropped: v0.9.0.0 is published as 0.9.0,
+# v0.9.0.1 as 0.9.0.1. https://learn.microsoft.com/nuget/concepts/package-versioning#normalized-version-numbers
 #
 # Authentication uses nuget.org Trusted Publishing (OIDC), there's no long-lived API key:
 # https://learn.microsoft.com/nuget/nuget-org/trusted-publishing
+# The OIDC login happens in this file (not in a called workflow), so the policy names this file.
 # Setup, once:
 #   1. nuget.org → Trusted Publishing: add a policy for this repository and workflow file
 #      (nuget-publish.yml).
 #   2. Repository → Settings → Secrets and variables → Actions → Variables:
 #      NUGET_USER = your nuget.org username.
-name: Publish NuGet package
+name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ["ScuroGuardiano.*/v*"]
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      lib: ${{ steps.lib.outputs.lib }}
+      version: ${{ steps.lib.outputs.version }}
+      normalized: ${{ steps.lib.outputs.normalized }}
+      prerelease: ${{ steps.lib.outputs.prerelease }}
+      kind: ${{ steps.lib.outputs.kind }}
+      project: ${{ steps.lib.outputs.project }}
+      artifact: ${{ steps.lib.outputs.artifact }}
+    steps:
+      - name: Resolve library from tag
+        id: lib
+        env:
+          # Passed through env, not interpolated into the script, so a crafted tag can't inject commands
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          num='(0|[1-9][0-9]*)'
+          if [[ ! "$TAG" =~ ^(ScuroGuardiano\.[A-Za-z0-9.]+)/v($num\.$num\.$num(\.$num)?)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag '$TAG' is not 'ScuroGuardiano.<Lib>/v<major>.<minor>.<patch>[.<revision>][-<prerelease>]'"
+            exit 1
+          fi
+          lib="${BASH_REMATCH[1]}"
+          core="${BASH_REMATCH[2]}"
+          suffix="${BASH_REMATCH[8]}"
+          version="$core$suffix"
+          # NuGet drops a zero revision (1.2.3.0 → 1.2.3); package file names use that form.
+          normalized="${core%.0}"
+          [[ "$normalized" =~ ^$num\.$num\.$num(\.$num)?$ ]] || normalized="$core"
+          normalized="$normalized$suffix"
+
+          case "$lib" in
+            ScuroGuardiano.MathCore)
+              # Rust + native matrix: built, tested and packed by mathcore.yml.
+              kind=mathcore
+              artifact=mathcore-packages
+              ;;
+            # A single-project library: <Lib>) kind=project; project="<path to .csproj>"; artifact=packages ;;
+            *)
+              echo "::error::Releasing '$lib' is not configured in nuget-publish.yml"
+              exit 1
+              ;;
+          esac
+
+          # Only release what has been merged: the tagged commit must be reachable from master.
+          status=$(gh api "repos/$REPO/compare/master...$SHA" --jq .status)
+          if [[ "$status" != identical && "$status" != behind ]]; then
+            echo "::error::Tagged commit $SHA is not on master (compare status: $status)"
+            exit 1
+          fi
+
+          {
+            echo "lib=$lib"
+            echo "version=$version"
+            echo "normalized=$normalized"
+            echo "prerelease=$([[ -n "$suffix" ]] && echo true || echo false)"
+            echo "kind=$kind"
+            echo "project=${project:-}"
+            echo "artifact=$artifact"
+          } >> "$GITHUB_OUTPUT"
+          echo "::notice::Releasing $lib $version (NuGet: $normalized)"
+
+  mathcore:
+    needs: resolve
+    if: needs.resolve.outputs.kind == 'mathcore'
+    uses: ./.github/workflows/mathcore.yml
+    with:
+      version: ${{ needs.resolve.outputs.version }}
+
+  pack-project:
+    needs: resolve
+    if: needs.resolve.outputs.kind == 'project'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Pack
+        env:
+          PROJECT: ${{ needs.resolve.outputs.project }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: dotnet pack "$PROJECT" -c Release -p:Version="$VERSION" -o artifacts
+
+      - name: Upload packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: artifacts/*.nupkg
+          if-no-files-found: error
+
+  release:
+    needs: [resolve, mathcore, pack-project]
+    # Exactly one of the build jobs runs; the other is skipped.
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && (needs.mathcore.result == 'success' || needs.pack-project.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.resolve.outputs.artifact }}
+          path: packages
+
+      - name: Check package versions
+        env:
+          NORMALIZED: ${{ needs.resolve.outputs.normalized }}
+        run: |
+          shopt -s nullglob
+          packages=(packages/*.nupkg)
+          (( ${#packages[@]} > 0 )) || { echo "::error::No packages were built"; exit 1; }
+          for p in "${packages[@]}"; do
+            echo "$p"
+            [[ "$p" == *".$NORMALIZED.nupkg" ]] || { echo "::error::$p does not have version $NORMALIZED"; exit 1; }
+          done
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          LIB: ${{ needs.resolve.outputs.lib }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          PRERELEASE: ${{ needs.resolve.outputs.prerelease }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            # Created by hand before the tag was pushed (or a re-run): just attach the packages.
+            gh release upload "$TAG" packages/*.nupkg --repo "$REPO" --clobber
+            exit 0
+          fi
+
+          # Notes since the previous release of the same library. Without a start tag GitHub would
+          # compare with the latest release of any library in the repository.
+          previous=$(gh api "repos/$REPO/git/matching-refs/tags/$LIB/v" --jq '.[].ref | ltrimstr("refs/tags/")' \
+            | { cat; echo "$TAG"; } | sort -Vu | grep -B1 -xF "$TAG" | head -n1)
+          if [[ "$previous" != "$TAG" ]]; then
+            notes=(--generate-notes --notes-start-tag "$previous")
+          else
+            notes=(--notes "First release of $LIB.")
+          fi
+
+          flags=()
+          [[ "$PRERELEASE" == true ]] && flags+=(--prerelease)
+
+          gh release create "$TAG" packages/*.nupkg --repo "$REPO" --verify-tag \
+            --title "$LIB $VERSION" "${notes[@]}" "${flags[@]}"
+
   publish:
+    needs: [resolve, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       # Required for the OIDC token exchanged by NuGet/login
       id-token: write
     steps:
-      - name: Resolve package from release tag
-        id: package
-        env:
-          # Passed through env, not interpolated into the script, so a crafted tag can't inject commands
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          if [[ ! "$TAG" =~ ^([A-Za-z0-9.]+)/v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
-            echo "::notice::Release tag '$TAG' is not '<PackageId>/v<version>', nothing to publish"
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          package="${BASH_REMATCH[1]}"
-          version="${BASH_REMATCH[2]}"
-
-          case "$package" in
-            # No packages configured. MdLive moved to ScuroGuardiano/MdLive and is published from there.
-            # To add one: <PackageId>) project="<path to .csproj>" ;;
-            *)
-              echo "::notice::Publishing of '$package' is not configured, nothing to publish"
-              echo "publish=false" >> "$GITHUB_OUTPUT"
-              exit 0
-              ;;
-          esac
-
-          {
-            echo "publish=true"
-            echo "package=$package"
-            echo "version=$version"
-            echo "project=$project"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Checkout
-        if: steps.package.outputs.publish == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          persist-credentials: false
+          name: ${{ needs.resolve.outputs.artifact }}
+          path: packages
 
       - name: Setup .NET
-        if: steps.package.outputs.publish == 'true'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 11.0.x
 
-      - name: Pack
-        if: steps.package.outputs.publish == 'true'
-        env:
-          PROJECT: ${{ steps.package.outputs.project }}
-          PACKAGE: ${{ steps.package.outputs.package }}
-          VERSION: ${{ steps.package.outputs.version }}
-        run: |
-          dotnet pack "$PROJECT" -c Release -p:Version="$VERSION" -o artifacts
-          # The tag's package id has to match the project's PackageId
-          test -f "artifacts/$PACKAGE.$VERSION.nupkg" || {
-            echo "::error::Expected artifacts/$PACKAGE.$VERSION.nupkg, got: $(ls artifacts)"
-            exit 1
-          }
-
       - name: NuGet login (OIDC)
-        if: steps.package.outputs.publish == 'true'
         id: login
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ vars.NUGET_USER }}
 
       - name: Push
-        if: steps.package.outputs.publish == 'true'
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-          PACKAGE: ${{ steps.package.outputs.package }}
-          VERSION: ${{ steps.package.outputs.version }}
+        # --skip-duplicate: a re-run after a partial push only pushes what is missing.
         run: >-
-          dotnet nuget push "artifacts/$PACKAGE.$VERSION.nupkg"
+          dotnet nuget push "packages/*.nupkg"
           --api-key "$NUGET_API_KEY"
           --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
