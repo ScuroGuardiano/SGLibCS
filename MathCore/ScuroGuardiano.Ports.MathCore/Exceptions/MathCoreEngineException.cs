@@ -1,6 +1,4 @@
-using ScuroGuardiano.Ports.MathCore.Exceptions;
-
-namespace ScuroGuardiano.Ports.MathCore;
+namespace ScuroGuardiano.Ports.MathCore.Exceptions;
 
 /// <summary>
 /// The conversion engine failed. The input was not necessarily invalid LaTeX: it hit a resource

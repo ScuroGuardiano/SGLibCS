@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ScuroGuardiano.Ports.MathCore.Exceptions;
 
 namespace ScuroGuardiano.Ports.MathCore.Wasm;
 

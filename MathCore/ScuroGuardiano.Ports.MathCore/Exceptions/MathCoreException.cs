@@ -1,4 +1,4 @@
-namespace ScuroGuardiano.Ports.MathCore;
+namespace ScuroGuardiano.Ports.MathCore.Exceptions;
 
 /// <summary>Base class of all exceptions thrown by ScuroGuardiano.Ports.MathCore.</summary>
 public class MathCoreException : Exception

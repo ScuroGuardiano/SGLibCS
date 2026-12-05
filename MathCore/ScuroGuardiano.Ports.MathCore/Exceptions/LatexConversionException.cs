@@ -1,4 +1,4 @@
-namespace ScuroGuardiano.Ports.MathCore;
+namespace ScuroGuardiano.Ports.MathCore.Exceptions;
 
 /// <summary>The LaTeX input is invalid. The converter stays usable.</summary>
 public sealed class LatexConversionException : MathCoreException

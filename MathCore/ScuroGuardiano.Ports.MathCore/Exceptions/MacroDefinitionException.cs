@@ -1,4 +1,4 @@
-namespace ScuroGuardiano.Ports.MathCore;
+namespace ScuroGuardiano.Ports.MathCore.Exceptions;
 
 /// <summary>A macro from <see cref="MathCoreOptions.Macros"/> could not be parsed.</summary>
 public sealed class MacroDefinitionException : MathCoreException

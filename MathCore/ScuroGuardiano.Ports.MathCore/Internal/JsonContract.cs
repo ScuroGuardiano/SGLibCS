@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using ScuroGuardiano.Ports.MathCore.Exceptions;
 using ScuroGuardiano.Ports.MathCore.Internal.Json;
 
 namespace ScuroGuardiano.Ports.MathCore.Internal;

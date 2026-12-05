@@ -90,6 +90,8 @@ Both packages can also be referenced together, e.g. to fall back to Wasm where n
 exists for the platform:
 
 ```csharp
+using ScuroGuardiano.Ports.MathCore.Exceptions;
+
 ILatexToMathML converter;
 try
 {
@@ -116,7 +118,8 @@ catch (MathCoreEngineException e) when (e.Reason == EngineFailure.Unavailable)
 
 Exceptions: `LatexConversionException` (invalid LaTeX), `MacroDefinitionException` (invalid macro
 in the options) and `MathCoreEngineException` (`Reason`: `Panic`, `Unavailable`, and for Wasm also
-`Timeout`, `OutOfMemory`, `StackOverflow`, `Trap`). All derive from `MathCoreException`.
+`Timeout`, `OutOfMemory`, `StackOverflow`, `Trap`). All derive from `MathCoreException` and live in
+`ScuroGuardiano.Ports.MathCore.Exceptions`.
 
 `Start`/`End` are **UTF-16 indices** (i.e. `string` indices), not UTF-8 byte offsets as in Rust.
 The shim converts them, so `latexError.SpanOf(latex)` is correct for `ż`, `€` or `𝔸` (a surrogate

@@ -1,3 +1,5 @@
+using ScuroGuardiano.Ports.MathCore.Exceptions;
+
 namespace ScuroGuardiano.Ports.MathCore.Internal;
 
 /// <summary>Engine-independent glue shared by the Native and Wasm converters (compiled into both).</summary>

@@ -1,3 +1,5 @@
+using ScuroGuardiano.Ports.MathCore.Exceptions;
+
 namespace ScuroGuardiano.Ports.MathCore.Tests;
 
 public abstract class ErrorTests<TEngine> : IDisposable
