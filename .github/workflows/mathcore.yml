@@ -1,8 +1,8 @@
 # Builds and tests ScuroGuardiano.Ports.MathCore (Native + Wasm engines) on every platform the
 # Native package supports, then packs all three packages with the native library for each RID.
 #
-# The packages are uploaded as the "mathcore-packages" artifact. Publishing them is not wired into
-# nuget-publish.yml yet: the Native package needs the libraries built by the matrix below.
+# The packages are uploaded as the "mathcore-packages" artifact. nuget-publish.yml calls this
+# workflow for a ScuroGuardiano.MathCore/v<version> tag, with that version, and publishes them.
 name: MathCore
 
 on:
@@ -15,7 +15,21 @@ on:
     paths:
       - "MathCore/**"
       - ".github/workflows/mathcore.yml"
+  # Run by hand to try packing with a version, e.g. 0.9.0.1 (nothing is published).
   workflow_dispatch:
+    inputs:
+      version:
+        description: Package version (overrides Directory.Build.props), e.g. 0.9.0.1
+        type: string
+        required: false
+        default: ""
+  workflow_call:
+    inputs:
+      version:
+        description: Package version (overrides Directory.Build.props), e.g. 0.9.0.1
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -149,10 +163,15 @@ jobs:
           find "$RUNNER_TEMP/libs" -type f | sort
 
       - name: Pack
+        env:
+          # Empty unless given (by nuget-publish.yml for a release tag, or by hand)
+          VERSION: ${{ inputs.version }}
         run: |
-          dotnet pack ScuroGuardiano.Ports.MathCore -c Release -o artifacts
-          dotnet pack ScuroGuardiano.Ports.MathCore.Wasm -c Release -o artifacts
-          dotnet pack ScuroGuardiano.Ports.MathCore.Native -c Release -o artifacts \
+          version=()
+          if [[ -n "$VERSION" ]]; then version=(-p:Version="$VERSION"); fi
+          dotnet pack ScuroGuardiano.Ports.MathCore -c Release -o artifacts "${version[@]}"
+          dotnet pack ScuroGuardiano.Ports.MathCore.Wasm -c Release -o artifacts "${version[@]}"
+          dotnet pack ScuroGuardiano.Ports.MathCore.Native -c Release -o artifacts "${version[@]}" \
             -p:BuildMathCoreNative=false -p:MathCoreNativeLibsDir="$RUNNER_TEMP/libs"
 
       - name: Check the Native package has every RID

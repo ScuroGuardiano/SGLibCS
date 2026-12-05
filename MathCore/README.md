@@ -281,6 +281,19 @@ your own platform. The workflow `.github/workflows/mathcore.yml` builds and test
 and Windows (x64 and arm64) and packs `ScuroGuardiano.Ports.MathCore.Native` with all of them:
 it passes `-p:MathCoreNativeLibsDir=<dir>` where `<dir>` holds `<RID>/<library file>`.
 
+### Releasing
+
+Push a tag `ScuroGuardiano.MathCore/v<major>.<minor>.<patch>.<revision>` on a commit on master:
+the first three numbers are the math-core version, the revision counts releases of this port on
+top of it. `.github/workflows/nuget-publish.yml` then runs `mathcore.yml` with that version
+(tests on every platform, packing), creates a GitHub release with the three packages attached and
+pushes them to nuget.org. NuGet drops a zero revision, so `v0.9.0.0` is published as `0.9.0` and
+`v0.9.0.1` as `0.9.0.1`.
+
+```bash
+git tag ScuroGuardiano.MathCore/v0.9.0.0 && git push origin ScuroGuardiano.MathCore/v0.9.0.0
+```
+
 ### NativeAOT
 
 This library's own code is free of trimming/AOT warnings (`IsAotCompatible`), and the Native engine
