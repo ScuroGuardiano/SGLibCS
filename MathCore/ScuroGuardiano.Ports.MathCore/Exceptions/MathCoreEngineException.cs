@@ -1,3 +1,5 @@
+using ScuroGuardiano.Ports.MathCore.Exceptions;
+
 namespace ScuroGuardiano.Ports.MathCore;
 
 /// <summary>

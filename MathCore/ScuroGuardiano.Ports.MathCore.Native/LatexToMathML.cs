@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using ScuroGuardiano.Ports.MathCore.Exceptions;
 using ScuroGuardiano.Ports.MathCore.Internal;
 using ScuroGuardiano.Ports.MathCore.Native.Interop;
 

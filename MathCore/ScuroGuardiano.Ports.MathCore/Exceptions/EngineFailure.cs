@@ -1,4 +1,4 @@
-namespace ScuroGuardiano.Ports.MathCore;
+namespace ScuroGuardiano.Ports.MathCore.Exceptions;
 
 /// <summary>Why the conversion engine (not the LaTeX) failed.</summary>
 public enum EngineFailure

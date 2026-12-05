@@ -1,3 +1,4 @@
+using ScuroGuardiano.Ports.MathCore.Exceptions;
 using ScuroGuardiano.Ports.MathCore.Native;
 
 namespace ScuroGuardiano.Ports.MathCore.Tests;

@@ -1,4 +1,5 @@
 using System.Text;
+using ScuroGuardiano.Ports.MathCore.Exceptions;
 using Wasmtime;
 using ScuroGuardiano.Ports.MathCore.Internal;
 

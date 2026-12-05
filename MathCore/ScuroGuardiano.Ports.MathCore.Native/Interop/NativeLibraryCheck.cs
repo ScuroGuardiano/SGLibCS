@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using ScuroGuardiano.Ports.MathCore.Exceptions;
 
 namespace ScuroGuardiano.Ports.MathCore.Native.Interop;
 

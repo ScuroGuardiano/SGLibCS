@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ScuroGuardiano.Ports.MathCore.Exceptions;
 using ScuroGuardiano.Ports.MathCore.Wasm;
 
 namespace ScuroGuardiano.Ports.MathCore.Tests;
