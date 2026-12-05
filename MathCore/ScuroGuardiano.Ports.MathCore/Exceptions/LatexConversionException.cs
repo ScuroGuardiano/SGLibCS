@@ -4,7 +4,7 @@ namespace ScuroGuardiano.Ports.MathCore;
 public sealed class LatexConversionException : MathCoreException
 {
     /// <summary>Creates the exception.</summary>
-    public LatexConversionException(LatexError error, string latex)
+    internal LatexConversionException(LatexError error, string latex)
         : base($"Invalid LaTeX at position {error?.Start}: {error?.Message}")
     {
         ArgumentNullException.ThrowIfNull(error);

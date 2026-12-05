@@ -17,7 +17,7 @@ namespace ScuroGuardiano.Ports.MathCore;
 public sealed class MathCoreEngineException : MathCoreException
 {
     /// <summary>Creates the exception.</summary>
-    public MathCoreEngineException(EngineFailure reason, string message, string? diagnostics = null, Exception? innerException = null)
+    internal MathCoreEngineException(EngineFailure reason, string message, string? diagnostics = null, Exception? innerException = null)
         : base(message, innerException!)
     {
         Reason = reason;

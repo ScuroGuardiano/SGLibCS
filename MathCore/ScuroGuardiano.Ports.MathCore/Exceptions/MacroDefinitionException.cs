@@ -4,7 +4,7 @@ namespace ScuroGuardiano.Ports.MathCore;
 public sealed class MacroDefinitionException : MathCoreException
 {
     /// <summary>Creates the exception.</summary>
-    public MacroDefinitionException(int macroIndex, string macroName, string definition, LatexError error)
+    internal MacroDefinitionException(int macroIndex, string macroName, string definition, LatexError error)
         : base($"Invalid macro #{macroIndex} '\\{macroName}': {error?.Message}")
     {
         ArgumentNullException.ThrowIfNull(error);

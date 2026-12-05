@@ -4,18 +4,13 @@ namespace ScuroGuardiano.Ports.MathCore;
 public class MathCoreException : Exception
 {
     /// <summary>Creates the exception.</summary>
-    public MathCoreException()
-    {
-    }
-
-    /// <summary>Creates the exception.</summary>
-    public MathCoreException(string message)
+    internal MathCoreException(string message)
         : base(message)
     {
     }
 
     /// <summary>Creates the exception.</summary>
-    public MathCoreException(string message, Exception innerException)
+    internal MathCoreException(string message, Exception innerException)
         : base(message, innerException)
     {
     }
