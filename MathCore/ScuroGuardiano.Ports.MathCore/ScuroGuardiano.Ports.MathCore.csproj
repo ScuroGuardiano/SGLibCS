@@ -14,4 +14,10 @@
     <None Include="../README.md" Pack="true" PackagePath="" />
   </ItemGroup>
 
+  <!-- The engines use the internal JSON contract and helpers (Internal/). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="ScuroGuardiano.Ports.MathCore.Native" />
+    <InternalsVisibleTo Include="ScuroGuardiano.Ports.MathCore.Wasm" />
+  </ItemGroup>
+
 </Project>

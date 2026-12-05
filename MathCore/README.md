@@ -132,8 +132,8 @@ rust/                                     Cargo workspace
   shim/                                   shared glue: JSON config contract, error JSON, UTF-16 spans
   native/                                 C ABI for P/Invoke → libmath_core_native.{so,dylib} / .dll
   wasi/                                   wasm32 ABI → math_core_wasi.wasm
-Shared/                                   C# JSON contract (System.Text.Json source generation) + helpers, compiled into both engines
 ScuroGuardiano.Ports.MathCore/            options, results, exceptions, ILatexToMathML
+  Internal/                               JSON contract (System.Text.Json source generation) + helpers for the engines
 ScuroGuardiano.Ports.MathCore.Native/     LibraryImport declarations, SafeHandle, converter
 ScuroGuardiano.Ports.MathCore.Wasm/       Wasmtime engine/module, sandbox, converter
 ScuroGuardiano.Ports.MathCore.Tests/      xUnit v3; shared suites run against both engines

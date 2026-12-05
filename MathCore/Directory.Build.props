@@ -10,7 +10,8 @@
   </PropertyGroup>
 
   <!-- Package metadata shared by ScuroGuardiano.Ports.MathCore{,.Native,.Wasm}. The three packages
-       are released together with the same version: the engines compile ../Shared into themselves. -->
+       are released together with the same version: the engines use internals of the base package
+       (InternalsVisibleTo), so they depend on its exact version (Directory.Build.targets). -->
   <PropertyGroup>
     <Version>0.9.0</Version>
     <Authors>ScuroGuardiano</Authors>
