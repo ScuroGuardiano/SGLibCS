@@ -6,14 +6,13 @@ structs with their C names and layouts, for `linux-x64`, `linux-arm64` and `linu
 > [!NOTE]
 > **This is a fork of [Tmds.LibC](https://github.com/tmds/Tmds.LibC) by
 > [Tom Deseyn](https://github.com/tmds)**, which is archived. All credit for the original design goes to
-> Tom Deseyn. The fork is updated to the Linux 7.3 UAPI and .NET 11, and is released under the same MIT license
-> (see [LICENSE](LICENSE)).
+> Tom Deseyn. The fork is updated to the Linux 7.3 UAPI, targets .NET Standard 2.0 (like the original) and
+> .NET 11, and is released under the same MIT license (see [LICENSE](LICENSE)).
 >
 > The changes in this fork were made with the help of an AI assistant (Claude). Every constant, struct
 > layout and function signature is checked against the C headers by the tests, on each architecture.
 
 ```cs
-using System.Runtime.InteropServices;
 using ScuroGuardiano.LibC;
 using static ScuroGuardiano.LibC.LibC;
 
@@ -27,7 +26,8 @@ unsafe
 
     if (fd == -1)
     {
-        Console.WriteLine($"open failed: errno {errno}"); // = Marshal.GetLastPInvokeError()
+        int error = errno; // read it right away, see below
+        Console.WriteLine($"open failed: errno {error}");
     }
 }
 ```
@@ -35,10 +35,21 @@ unsafe
 The API is C, not .NET: pointers, `byte*` NUL-terminated strings, `-1` and `errno` for errors. It is
 meant as a building block for higher-level, safe wrappers.
 
+`errno` is the value the last binding saved (`Marshal.GetLastPInvokeError()`, or `GetLastWin32Error()` on
+.NET Standard). The runtime makes P/Invoke calls of its own (formatting a number can load ICU, for
+example), and those overwrite it: copy `errno` into a local right after the call that failed, before
+doing anything else.
+
 ## What changed compared to Tmds.LibC
 
-- **Namespace** `ScuroGuardiano.LibC`, target **.NET 11**, `LibraryImport` (source-generated, trimming and
-  NativeAOT compatible) with `DisableRuntimeMarshalling` instead of `DllImport`.
+- **Namespace** `ScuroGuardiano.LibC`.
+- **Targets .NET Standard 2.0 and .NET 11.** The bindings are declared once, with `LibraryImport`:
+  - **net11.0**: the LibraryImport source generator with `DisableRuntimeMarshalling` (trimming and
+    NativeAOT compatible, no runtime marshalling).
+  - **netstandard2.0** (.NET Core 2.0+, Mono, ...): the same declarations are compiled into
+    `[DllImport]` externs by a small source generator in `tools/DllImportGenerator`, because the
+    LibraryImport generator needs .NET 7. Every signature is blittable, so both builds call the native
+    functions the same way, and their public API is identical; the tests run against both.
 - **Removed `fork`, `vfork`, `clone` and `daemon`** (`daemon` forks too). A .NET process is always
   multi-threaded (GC, finalizer, JIT and thread-pool threads), and after `fork()` in a multi-threaded
   process the child may only call async-signal-safe functions until it calls `exec` — anything else,
@@ -138,6 +149,12 @@ tools/install-kernel-headers.sh 7.3 ~/linux-headers-7.3
 C_INCLUDE_PATH=~/linux-headers-7.3 dotnet test --project ScuroGuardiano.LibC.Tests
 ```
 
+That tests the net11.0 build; for the .NET Standard one:
+
+```bash
+C_INCLUDE_PATH=~/linux-headers-7.3 dotnet test --project ScuroGuardiano.LibC.Tests -p:LibCTargetFramework=netstandard2.0
+```
+
 The tests check the platform of the machine that runs them. For an architecture you cannot run (CI
 checks `linux-arm` this way), `tools/check-cross.sh` checks the layouts, `SizeOf`, constants, syscall
 numbers and glibc symbols of its assembly with clang and the cross glibc (`libc6-dev-armhf-cross`):
@@ -149,6 +166,8 @@ tools/install-kernel-headers.sh 7.3 arm ~/linux-headers-7.3-arm
 ```bash
 tools/check-cross.sh arm32 ~/linux-headers-7.3-arm
 ```
+
+(add `netstandard2.0` as a third argument for the .NET Standard build).
 
 ### Generated constants
 

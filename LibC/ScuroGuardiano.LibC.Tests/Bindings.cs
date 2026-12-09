@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.InteropServices;
 
 namespace ScuroGuardiano.LibC.Tests;
 
@@ -9,10 +8,21 @@ internal static class Bindings
     public static Assembly Assembly => typeof(LibC).Assembly;
 
     /// <summary>The native symbol a P/Invoke calls, or null if the method is not a P/Invoke.</summary>
-    public static (string Library, string Symbol)? GetImport(MethodInfo method) =>
-        method.GetCustomAttribute<LibraryImportAttribute>() is { } import
-            ? (import.LibraryName, import.EntryPoint ?? method.Name)
-            : null;
+    /// <remarks>
+    /// Read by name: the netstandard2.0 build declares its own (internal) LibraryImportAttribute.
+    /// </remarks>
+    public static (string Library, string Symbol)? GetImport(MethodInfo method)
+    {
+        var import = method.GetCustomAttributesData()
+            .FirstOrDefault(a => a.AttributeType.FullName == "System.Runtime.InteropServices.LibraryImportAttribute");
+        if (import is null)
+        {
+            return null;
+        }
+
+        var entryPoint = import.NamedArguments.FirstOrDefault(a => a.MemberName == "EntryPoint").TypedValue.Value as string;
+        return ((string)import.ConstructorArguments[0].Value!, entryPoint ?? method.Name);
+    }
 
     /// <summary>Public static properties of <see cref="LibC"/>: the constants.</summary>
     public static IEnumerable<PropertyInfo> Constants =>

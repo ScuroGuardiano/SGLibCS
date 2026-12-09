@@ -152,15 +152,7 @@ public static unsafe partial class LibC
         => (int)syscall(SYS_mseal, addr, len, flags.Value);
     /// <summary>Linux 5.14+, not on 32-bit ARM. Fails with ENOSYS when the kernel was booted without <c>secretmem.enable</c>.</summary>
     public static int memfd_secret(uint flags)
-    {
-        if (SYS_memfd_secret < 0)
-        {
-            Marshal.SetLastPInvokeError(ENOSYS);
-            return -1;
-        }
-
-        return (int)syscall(SYS_memfd_secret, flags);
-    }
+        => (int)syscall(SYS_memfd_secret, flags);
     /// <summary>Linux 6.5+.</summary>
     public static int cachestat(uint fd, cachestat_range* cstat_range, cachestat* cstat, uint flags)
         => (int)syscall(SYS_cachestat, fd, cstat_range, cstat, flags);

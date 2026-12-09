@@ -6,6 +6,7 @@
     lists its P/Invoke symbols. tools/check-cross.sh compiles them for the target with clang.
   -->
   <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <!-- A build tool, not part of the library: no analyzers beyond the defaults. -->

@@ -82,10 +82,13 @@ internal static class Constants
         foreach (var (name, value) in constants.Where(x => IsKernelOnly(x.Name))) c.Append(Assert(name, value));
         File.WriteAllText(Path.Combine(outDir, "kernel-constants.c"), c.ToString());
 
+        var optional = Source.StringArray(testSource, "SyscallsNotOnEveryArchitecture");
         c = new StringBuilder("#include <asm/unistd.h>\n");
-        foreach (var (name, value) in constants.Where(x => IsSyscall(x.Name) && Convert.ToInt64(x.Value, CultureInfo.InvariantCulture) >= 0))
+        foreach (var (name, value) in constants.Where(x => IsSyscall(x.Name)))
         {
-            c.Append(Assert("__NR_" + name["SYS_".Length..], value, name));
+            var nr = "__NR_" + name["SYS_".Length..];
+            var check = Assert(nr, value, name);
+            c.Append(optional.Contains(name) ? $"#ifdef {nr}\n{check}#endif\n" : check);
         }
 
         File.WriteAllText(Path.Combine(outDir, "syscalls.c"), c.ToString());

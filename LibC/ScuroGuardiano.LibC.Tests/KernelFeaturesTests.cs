@@ -39,7 +39,7 @@ public unsafe class KernelFeaturesTests(ITestOutputHelper output)
             var epfd = LibC.epoll_create1(LibC.EPOLL_CLOEXEC);
             var timeout = new __kernel_timespec();
             Assert.Equal(0, LibC.epoll_pwait2(epfd, null, 1, &timeout, null) is var rv && rv < 0 ? Marshal.GetLastPInvokeError() : 0);
-            LibC.close(epfd);
+            Assert.Equal(0, LibC.close(epfd));
         }
 
         if (KernelFeatures.IoUring)

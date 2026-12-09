@@ -3,7 +3,7 @@
 # glibc and kernel headers: struct layouts and SizeOf, constants, syscall numbers, and that every
 # P/Invoke symbol exists in its glibc.
 #
-#   tools/check-cross.sh <x64|arm64|arm32> <kernel headers>
+#   tools/check-cross.sh <x64|arm64|arm32> <kernel headers> [net11.0|netstandard2.0]
 #     <kernel headers>: tools/install-kernel-headers.sh <version> <x86|arm64|arm> <dir>
 #
 # Needs clang and the cross glibc of the target (Debian/Ubuntu: libc6-dev-armhf-cross,
@@ -12,6 +12,7 @@ set -euo pipefail
 
 arch=$1
 kernel=$(cd "$2" && pwd)
+tfm=${3:-net11.0}
 here=$(cd "$(dirname "$0")" && pwd)
 root=$here/..
 case $arch in
@@ -39,7 +40,7 @@ fi
 
 dotnet build "$root/ScuroGuardiano.LibC.$rid" -c Release -v q -nologo >/dev/null
 dotnet build "$here/CrossCheck" -c Release -v q -nologo >/dev/null
-dll=$root/ScuroGuardiano.LibC.$rid/bin/Release/net11.0/ScuroGuardiano.LibC.dll
+dll=$root/ScuroGuardiano.LibC.$rid/bin/Release/$tfm/ScuroGuardiano.LibC.dll
 check() { dotnet "$here/CrossCheck/bin/Release/net11.0/CrossCheck.dll" "$@"; }
 
 check layouts "$dll" "$ptr" "$root/ScuroGuardiano.LibC.Tests/StructTests.cs" "$work/c"
@@ -54,12 +55,12 @@ for c in "$work"/c/*.c; do
     failed=$((failed + 1))
   fi
 done
-echo "$arch: $(ls "$work"/c/*.c | wc -l) programs, $failed failed"
+echo "$arch ($tfm): $(ls "$work"/c/*.c | wc -l) programs, $failed failed"
 
 readelf -W --dyn-syms "$libc" | awk '$7 != "UND" { sub(/@.*/, "", $8); print $8 }' | sort -u > "$work/symbols"
 check imports "$dll" | sort -u > "$work/imports"
 missing=$(awk '$1 ~ /^libc/ { print $2 }' "$work/imports" | grep -vxFf "$work/symbols" || true)
-echo "$arch: $(wc -l < "$work/imports") imports, missing from $(basename "$libc"): ${missing:-none}"
+echo "$arch ($tfm): $(wc -l < "$work/imports") imports, missing from $(basename "$libc"): ${missing:-none}"
 [[ -z $missing ]] || failed=$((failed + 1))
 
 exit $(( failed > 0 ))

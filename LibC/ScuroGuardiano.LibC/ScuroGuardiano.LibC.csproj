@@ -28,8 +28,8 @@
   </ItemGroup>
 
   <Target Name="LibCPackRuntimeAssemblies">
-    <MSBuild Projects="@(LibCRuntimeProject)" Targets="Build" Properties="Configuration=$(Configuration)" />
-    <MSBuild Projects="@(LibCRuntimeProject)" Targets="GetLibCRuntimeAssembly" Properties="Configuration=$(Configuration)">
+    <MSBuild Projects="@(LibCRuntimeProject)" Targets="Build" Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework)" />
+    <MSBuild Projects="@(LibCRuntimeProject)" Targets="GetLibCRuntimeAssembly" Properties="Configuration=$(Configuration);TargetFramework=$(TargetFramework)">
       <Output TaskParameter="TargetOutputs" ItemName="_LibCPackedRuntimeAssembly" />
     </MSBuild>
     <ItemGroup>

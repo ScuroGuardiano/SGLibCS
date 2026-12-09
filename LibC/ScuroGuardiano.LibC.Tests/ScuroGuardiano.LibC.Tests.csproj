@@ -6,6 +6,7 @@
     version the bindings target (tools/install-kernel-headers.sh, see README.md).
   -->
   <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -22,14 +23,18 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
-  <!-- The platform assembly of the machine that runs the tests. -->
+  <!--
+    The platform assembly of the machine that runs the tests, net11.0 by default. Test the .NET Standard
+    build with -p:LibCTargetFramework=netstandard2.0.
+  -->
   <PropertyGroup>
+    <LibCTargetFramework Condition="'$(LibCTargetFramework)' == ''">net11.0</LibCTargetFramework>
     <LibCHostArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)</LibCHostArch>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Condition="'$(LibCHostArch)' == 'Arm64'" Include="../ScuroGuardiano.LibC.linux-arm64/ScuroGuardiano.LibC.linux-arm64.csproj" />
-    <ProjectReference Condition="'$(LibCHostArch)' == 'Arm'" Include="../ScuroGuardiano.LibC.linux-arm/ScuroGuardiano.LibC.linux-arm.csproj" />
-    <ProjectReference Condition="'$(LibCHostArch)' != 'Arm64' and '$(LibCHostArch)' != 'Arm'" Include="../ScuroGuardiano.LibC.linux-x64/ScuroGuardiano.LibC.linux-x64.csproj" />
+    <ProjectReference Condition="'$(LibCHostArch)' == 'Arm64'" Include="../ScuroGuardiano.LibC.linux-arm64/ScuroGuardiano.LibC.linux-arm64.csproj" SetTargetFramework="TargetFramework=$(LibCTargetFramework)" />
+    <ProjectReference Condition="'$(LibCHostArch)' == 'Arm'" Include="../ScuroGuardiano.LibC.linux-arm/ScuroGuardiano.LibC.linux-arm.csproj" SetTargetFramework="TargetFramework=$(LibCTargetFramework)" />
+    <ProjectReference Condition="'$(LibCHostArch)' != 'Arm64' and '$(LibCHostArch)' != 'Arm'" Include="../ScuroGuardiano.LibC.linux-x64/ScuroGuardiano.LibC.linux-x64.csproj" SetTargetFramework="TargetFramework=$(LibCTargetFramework)" />
   </ItemGroup>
 
 </Project>

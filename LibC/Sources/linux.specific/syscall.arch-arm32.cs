@@ -6,6 +6,7 @@ public static partial class LibC
     public static int SYS_io_getevents => 245;
     public static int SYS_io_setup => 243;
     public static int SYS_io_submit => 246;
-    // not on this architecture: memfd_secret() fails with ENOSYS
-    public static int SYS_memfd_secret => -1;
+    // Not on this architecture. The number is unassigned here, so the kernel answers ENOSYS
+    // (scripts/syscalltbl.sh fills the gaps of the table with sys_ni_syscall).
+    public static int SYS_memfd_secret => 447;
 }

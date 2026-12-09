@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Reflection;
 
 namespace ScuroGuardiano.LibC.Tests;
@@ -31,6 +30,10 @@ public class ConstantsTests
         "MOUNT_ATTR_", "MOVE_MOUNT_", "OPEN_TREE_", "FSOPEN_", "FSPICK_", "FSMOUNT_", "FSCONFIG_",
         "STATMOUNT_", "LISTMOUNT_", "MNT_ID_REQ_", "LSMT_ROOT", "PIDFD_", "PIDFS_", "LANDLOCK_", "MEMBARRIER_", "IOPRIO_",
     ];
+
+    // Missing on some architectures (memfd_secret: arm), where the binding uses a number the kernel leaves
+    // unassigned, so the call fails with ENOSYS.
+    private static readonly string[] SyscallsNotOnEveryArchitecture = ["SYS_memfd_secret"];
 
     // glibc defines it as 1 << 31 (int), the kernel as 1U << 31.
     private static readonly string[] Skipped = ["MS_NOUSER", "errno", "SIGRTMAX", "SIGRTMIN"];
@@ -92,11 +95,20 @@ public class ConstantsTests
     {
         using var program = new CProgram();
         program.Include("asm/unistd.h");
-        // A negative number means the architecture does not have the syscall.
-        foreach (var property in Bindings.Constants.Where(p => IsSyscallNumber(p.Name) && Convert.ToInt64(p.GetValue(null), CultureInfo.InvariantCulture) >= 0))
+        foreach (var property in Bindings.Constants.Where(p => IsSyscallNumber(p.Name)))
         {
             var nr = "__NR_" + property.Name["SYS_".Length..];
+            var optional = SyscallsNotOnEveryArchitecture.Contains(property.Name);
+            if (optional)
+            {
+                program.AppendLine($"#ifdef {nr}");
+            }
+
             program.StaticAssert($"{nr} == {Bindings.GetConstantValue(property)}", $"{property.Name} has unexpected value");
+            if (optional)
+            {
+                program.AppendLine("#endif");
+            }
         }
 
         program.Compile();

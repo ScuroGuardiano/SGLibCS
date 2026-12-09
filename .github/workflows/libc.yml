@@ -1,5 +1,6 @@
 # Tests ScuroGuardiano.LibC against the Linux 7.3 UAPI headers and the glibc of every platform it ships:
-#   test:  linux-x64 and linux-arm64 natively (dotnet test compares everything with the C headers)
+#   test:  linux-x64 and linux-arm64 natively, net11.0 and netstandard2.0 builds (dotnet test compares
+#          everything with the C headers)
 #   cross: linux-arm with clang and the cross glibc (tools/check-cross.sh), and checks that the
 #          generated constants are up to date with tools/constants.spec
 #   pack:  the package, uploaded as the "libc-packages" artifact (releases are made by nuget-publish.yml)
@@ -35,11 +36,13 @@ env:
 
 jobs:
   test:
-    name: test (${{ matrix.rid }})
+    name: test (${{ matrix.rid }}, ${{ matrix.tfm }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        tfm: [net11.0, netstandard2.0]
+        rid: [linux-x64, linux-arm64]
         include:
           - { rid: linux-x64, os: ubuntu-latest }
           - { rid: linux-arm64, os: ubuntu-24.04-arm }
@@ -63,7 +66,9 @@ jobs:
         run: tools/install-kernel-headers.sh "$KERNEL_VERSION" "$RUNNER_TEMP/linux-headers"
 
       - name: Test
-        run: C_INCLUDE_PATH="$RUNNER_TEMP/linux-headers" dotnet test --project ScuroGuardiano.LibC.Tests
+        env:
+          TFM: ${{ matrix.tfm }}
+        run: C_INCLUDE_PATH="$RUNNER_TEMP/linux-headers" dotnet test --project ScuroGuardiano.LibC.Tests -p:LibCTargetFramework="$TFM"
 
   cross:
     runs-on: ubuntu-latest
@@ -99,7 +104,10 @@ jobs:
           }
 
       - name: Check linux-arm
-        run: tools/check-cross.sh arm32 "$RUNNER_TEMP/linux-headers/arm"
+        run: |
+          for tfm in net11.0 netstandard2.0; do
+            tools/check-cross.sh arm32 "$RUNNER_TEMP/linux-headers/arm" "$tfm"
+          done
 
   pack:
     needs: [test, cross]

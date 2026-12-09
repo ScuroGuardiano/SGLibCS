@@ -140,14 +140,25 @@ public static unsafe class KernelFeatures
             return true;
         }
 
-        var errno = Marshal.GetLastPInvokeError();
+        var errno = LibC.errno;
         return errno != LibC.ENOSYS && errno != LibC.EPERM;
     }
 
     private static string ReadRelease()
     {
         utsname buf;
-        return LibC.uname(&buf) == 0 ? Encoding.UTF8.GetString(MemoryMarshal.CreateReadOnlySpanFromNullTerminated(buf.release)) : "";
+        if (LibC.uname(&buf) != 0)
+        {
+            return "";
+        }
+
+        var length = 0;
+        while (length < 65 && buf.release[length] != 0)
+        {
+            length++;
+        }
+
+        return Encoding.UTF8.GetString(buf.release, length);
     }
 
     private static bool ProbeIoUring()
@@ -157,11 +168,11 @@ public static unsafe class KernelFeatures
         var fd = LibC.io_uring_setup(0, &p);
         if (fd >= 0)
         {
-            LibC.close(fd);
+            _ = LibC.close(fd);
             return true;
         }
 
-        var errno = Marshal.GetLastPInvokeError();
+        var errno = LibC.errno;
         return errno != LibC.ENOSYS && errno != LibC.EPERM;
     }
 
@@ -184,7 +195,11 @@ public static unsafe class KernelFeatures
             const int MaxOps = 256;
             var size = sizeof(io_uring_probe) + MaxOps * sizeof(io_uring_probe_op);
             var buffer = stackalloc byte[size];
-            new Span<byte>(buffer, size).Clear();
+            for (var i = 0; i < size; i++)
+            {
+                buffer[i] = 0;
+            }
+
             var probe = (io_uring_probe*)buffer;
             if (LibC.io_uring_register(fd, LibC.IORING_REGISTER_PROBE, probe, MaxOps) < 0)
             {
@@ -205,7 +220,7 @@ public static unsafe class KernelFeatures
         }
         finally
         {
-            LibC.close(fd);
+            _ = LibC.close(fd);
         }
     }
 
