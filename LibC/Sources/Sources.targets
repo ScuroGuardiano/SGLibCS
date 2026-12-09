@@ -46,30 +46,30 @@
 
   <ItemGroup>
     <Compile Include="$(SourcesDir)AssemblyAttributes.cs" />
-    <Compile Include="$(SourcesDir)linux.common/*.cs" />
-    <Compile Include="$(SourcesDir)linux.specific/*.arch-$(Architecture).cs" />
-    <Compile Include="$(SourcesDir)linux.specific/*.endian-$(Endianness).cs" />
-    <Compile Include="$(SourcesDir)linux.specific/*.bits-$(Bitness).cs" />
+    <Compile Include="$(SourcesDir)linux.common/**/*.cs" />
+    <Compile Include="$(SourcesDir)linux.specific/**/*.arch-$(Architecture).cs" />
+    <Compile Include="$(SourcesDir)linux.specific/**/*.endian-$(Endianness).cs" />
+    <Compile Include="$(SourcesDir)linux.specific/**/*.bits-$(Bitness).cs" />
     <Compile Include="$(SourcesDir)linux.specific/LibraryNames.$(CLibrary).cs" />
     <Compile Include="$(SourcesDir)linux.specific/signal.$(Bitness).cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(Architecture)' == 'x64'">
-    <Compile Include="$(SourcesDir)linux.specific/epoll.packed.cs" />
+    <Compile Include="$(SourcesDir)linux.specific/sys/epoll.packed.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(Architecture)' != 'x64'">
-    <Compile Include="$(SourcesDir)linux.specific/epoll.aligned.cs" />
+    <Compile Include="$(SourcesDir)linux.specific/sys/epoll.aligned.cs" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(CLibrary)' == 'glibc'">
     <!-- Linux standard base -->
     <Compile Include="$(SourcesDir)linux.specific/signal.lsb.cs" />
-    <Compile Include="$(SourcesDir)linux.specific/stat.lsb.off$(Bitness).cs" />
+    <Compile Include="$(SourcesDir)linux.specific/sys/stat.lsb.off$(Bitness).cs" />
     <Compile Include="$(SourcesDir)linux.specific/string.lsb.cs" />
     <!-- _FILE_OFFSET_BITS=64: 32-bit platforms use the *64 entry points -->
-    <Compile Include="$(SourcesDir)linux.specific/*.off$(Bitness).cs" Exclude="$(SourcesDir)linux.specific/stat.lsb.off$(Bitness).cs" />
+    <Compile Include="$(SourcesDir)linux.specific/**/*.off$(Bitness).cs" Exclude="$(SourcesDir)linux.specific/sys/stat.lsb.off$(Bitness).cs" />
     <!-- glibc uses size_t as the ioctl request argument type -->
-    <Compile Include="$(SourcesDir)linux.specific/ioctl.sizet.cs" />
+    <Compile Include="$(SourcesDir)linux.specific/sys/ioctl.sizet.cs" />
   </ItemGroup>
 
   <!-- Used by ScuroGuardiano.LibC.csproj to collect the platform assemblies for packing. -->

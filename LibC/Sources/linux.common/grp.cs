@@ -11,8 +11,11 @@ public unsafe struct group
     public byte **gr_mem;
 }
 
-public unsafe static partial class LibC
+public static unsafe partial class LibC
 {
     [LibraryImport(libc)]
     public static partial int getgrnam_r(byte* name, group* grp, byte* buffer, size_t buflen, group** result);
+
+    [LibraryImport(libc, SetLastError = true)]
+    public static partial int setgroups(size_t size, gid_t* list);
 }

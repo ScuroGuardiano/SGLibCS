@@ -3,6 +3,7 @@
 
 @headers linux/io_uring.h
 @type int
+@file linux/io_uring.h
 IORING_REGISTER_FILES_SKIP IORING_CQE_BUFFER_SHIFT
 @type byte
 IORING_OP_* IOSQE_*
@@ -24,6 +25,7 @@ IO_URING_OP_SUPPORTED
 
 @headers linux/mount.h linux/fcntl.h
 @type uint
+@file sys/mount.h
 MOUNT_ATTR_* MOVE_MOUNT_* OPEN_TREE_* FSOPEN_* FSPICK_* FSMOUNT_* FSCONFIG_* MNT_ID_REQ_SIZE_*
 LISTMOUNT_REVERSE MOUNT_ATTR_SIZE_*
 @type ulong
@@ -32,14 +34,17 @@ STATMOUNT_* LSMT_ROOT
 
 @headers linux/pidfd.h linux/fcntl.h
 @type uint
+@file sys/pidfd.h
 PIDFD_NONBLOCK PIDFD_THREAD PIDFD_SIGNAL_THREAD PIDFD_SIGNAL_THREAD_GROUP PIDFD_SIGNAL_PROCESS_GROUP
 
 @headers linux/close_range.h
 @type uint
+@file unistd.h
 CLOSE_RANGE_*
 
 @headers linux/landlock.h
 @type uint
+@file linux/landlock.h
 LANDLOCK_CREATE_RULESET_* LANDLOCK_RESTRICT_SELF_*
 @type int
 LANDLOCK_RULE_*
@@ -48,6 +53,7 @@ LANDLOCK_ACCESS_FS_* LANDLOCK_ACCESS_NET_* LANDLOCK_SCOPE_*
 
 @headers linux/futex.h
 @type uint
+@file linux/futex.h
 FUTEX2_* FUTEX_32
 @type int
 FUTEX_*
@@ -57,14 +63,17 @@ FUTEX_TID_MASK FUTEX_OWNER_DIED FUTEX_WAITERS FUTEX_BITSET_MATCH_ANY
 
 @headers linux/mman.h linux/memfd.h
 @type int
+@file sys/mman.h
 MADV_* MAP_* MREMAP_* MLOCK_* PKEY_*
 !MAP_32BIT !MAP_ABOVE4G !MAP_HUGE_MASK !MAP_TYPE !MAP_FILE !MAP_UNINITIALIZED !MAP_EXECUTABLE !MAP_DENYWRITE
 @type uint
+@file linux/memfd.h
 MFD_*
 !MFD_HUGE_MASK
 
 @headers linux/fcntl.h linux/openat2.h
 @type int
+@file fcntl.h
 F_* AT_* DN_* LOCK_SH LOCK_EX LOCK_NB LOCK_UN
 !F_GETLK64 !F_SETLK64 !F_SETLKW64 !F_LINUX_SPECIFIC_BASE !AT_RENAME_NOREPLACE !AT_RENAME_EXCHANGE !AT_RENAME_WHITEOUT
 @type ulong
@@ -72,6 +81,7 @@ RESOLVE_*
 
 @headers linux/stat.h
 @type uint
+@file sys/stat.h
 STATX_*
 !STATX_ALL !STATX__RESERVED !STATX_ATTR_*
 @type ulong
@@ -79,6 +89,7 @@ STATX_ATTR_*
 
 @headers linux/sched.h linux/sched/types.h
 @type int
+@file sched.h
 CLONE_NEWTIME SCHED_*
 !SCHED_FLAG_*
 @type ulong
@@ -88,17 +99,27 @@ SCHED_ATTR_SIZE_*
 
 @headers linux/fs.h linux/falloc.h
 @type int
-RWF_* SEEK_DATA SEEK_HOLE FALLOC_FL_*
+@file sys/uio.h
+RWF_*
+@file unistd.h
+SEEK_DATA SEEK_HOLE
+@file fcntl.h
+FALLOC_FL_*
 !RWF_SUPPORTED
 @type uint
-RENAME_* FS_XFLAG_*
+@file stdio.h
+RENAME_*
+@file linux/fs.h
+FS_XFLAG_*
 
 @headers linux/random.h
 @type uint
+@file sys/random.h
 GRND_*
 
 @headers linux/inotify.h
 @type uint
+@file sys/inotify.h
 IN_ACCESS IN_MODIFY IN_ATTRIB IN_CLOSE_WRITE IN_CLOSE_NOWRITE IN_OPEN IN_MOVED_FROM IN_MOVED_TO
 IN_CREATE IN_DELETE IN_DELETE_SELF IN_MOVE_SELF IN_UNMOUNT IN_Q_OVERFLOW IN_IGNORED IN_CLOSE IN_MOVE
 IN_ONLYDIR IN_DONT_FOLLOW IN_EXCL_UNLINK IN_MASK_CREATE IN_MASK_ADD IN_ISDIR IN_ONESHOT IN_ALL_EVENTS
@@ -107,89 +128,110 @@ IN_CLOEXEC IN_NONBLOCK
 
 @headers linux/signalfd.h
 @type int
+@file sys/signalfd.h
 SFD_CLOEXEC SFD_NONBLOCK
 
 @headers linux/timerfd.h
 @type int
+@file sys/timerfd.h
 TFD_TIMER_ABSTIME TFD_TIMER_CANCEL_ON_SET TFD_CLOEXEC TFD_NONBLOCK
 
 @headers linux/prctl.h
 @type int
+@file sys/prctl.h
 PR_*
 !PR_SET_PTRACER_ANY
 
 @headers linux/resource.h
 @type int
+@file sys/resource.h
 RLIMIT_* RUSAGE_SELF RUSAGE_CHILDREN RUSAGE_THREAD PRIO_PROCESS PRIO_PGRP PRIO_USER
 !RLIMIT_NLIMITS !RLIM_INFINITY
 
 @headers linux/wait.h
 @type int
+@file sys/wait.h
 WNOHANG WUNTRACED WSTOPPED WEXITED WCONTINUED WNOWAIT P_ALL P_PID P_PGID P_PIDFD
 
 @headers linux/time.h
 @type int
+@file time.h
 CLOCK_* TIMER_ABSTIME
 !CLOCK_SGI_CYCLE !CLOCKS_MASK !CLOCKS_MONO
 
 @headers linux/xattr.h
 @type int
+@file sys/xattr.h
 XATTR_CREATE XATTR_REPLACE
 
 @headers linux/membarrier.h
 @type int
+@file linux/membarrier.h
 MEMBARRIER_CMD_*
 
 @headers linux/ioprio.h
 @type int
+@file linux/ioprio.h
 IOPRIO_CLASS_* IOPRIO_HINT_* IOPRIO_WHO_* IOPRIO_CLASS_SHIFT IOPRIO_NR_LEVELS IOPRIO_BE_NR IOPRIO_PRIO_MASK
 
 @headers linux/eventpoll.h
 @type int
+@file linux/eventpoll.h
 EPOLL_URING_WAKE
 
 @headers linux/socket.h linux/time_types.h asm/socket.h
 @type int
+@file sys/socket.h
 SO_* SCM_*
 !SO_TIMESTAMP !SO_TIMESTAMPNS !SO_TIMESTAMPING !SO_RCVTIMEO !SO_SNDTIMEO !SCM_TIMESTAMP !SCM_TIMESTAMPNS !SCM_TIMESTAMPING
 
 @headers linux/time.h linux/errqueue.h
 @type byte
+@file linux/errqueue.h
 SO_EE_ORIGIN_* SO_EE_CODE_*
 @type int
 SO_EE_RFC4884_FLAG_INVALID
 
 @headers linux/net_tstamp.h
 @type uint
+@file linux/net_tstamp.h
 SOF_TIMESTAMPING_*
 !SOF_TIMESTAMPING_LAST !SOF_TIMESTAMPING_MASK
 
 @headers linux/in.h linux/in6.h linux/ipv6.h
 @type int
-IPPROTO_* IP_* IPV6_*
+@file netinet/in.h
+IPPROTO_* IP_*
+@file linux/in6.h
+IPV6_*
 !IP_MSFILTER_SIZE !IPPROTO_MAX
 
 @headers linux/tcp.h
 @type int
+@file netinet/tcp.h
 TCP_* TCPI_OPT_*
 !TCP_MSS_DEFAULT !TCP_MSS_DESIRED
 # linux/tcp.h uses BIT(), which UAPI does not define
 !TCP_ACCECN_ACE_FAIL_SEND !TCP_ACCECN_ACE_FAIL_RECV !TCP_ACCECN_OPT_FAIL_SEND !TCP_ACCECN_OPT_FAIL_RECV
+@file linux/tcp.h
 TCP_ACCECN_ACE_FAIL_SEND=1 TCP_ACCECN_ACE_FAIL_RECV=2 TCP_ACCECN_OPT_FAIL_SEND=4 TCP_ACCECN_OPT_FAIL_RECV=8
 
 @headers asm/siginfo.h
 @type int
+@file signal.h
 TRAP_* SEGV_* FPE_* ILL_* BUS_* CLD_* POLL_*
 !NSIGTRAP !NSIGSEGV !NSIGFPE !NSIGILL !NSIGBUS !NSIGCHLD !NSIGPOLL !TRAP_PERF_FLAG_ASYNC
 
 @headers asm/poll.h
 @type short
+@file poll.h
 POLLRDNORM POLLRDBAND POLLWRNORM POLLWRBAND
 
 # Syscall numbers for the raw syscall wrappers (and for callers of syscall()).
 # memfd_secret is hand-written: arm32 does not have it.
 @headers asm/unistd.h
 @type int
+@file sys/syscall.h
 SYS_pidfd_send_signal=__NR_pidfd_send_signal
 SYS_io_uring_setup=__NR_io_uring_setup
 SYS_io_uring_enter=__NR_io_uring_enter

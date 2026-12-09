@@ -1,4 +1,3 @@
-using System;
 using System.Runtime.InteropServices;
 using static ScuroGuardiano.LibC.LibraryNames;
 
@@ -11,6 +10,25 @@ public unsafe struct cpu_set_t
     private ssize_t __align;
     [FieldOffset(0)]
     private fixed byte __data[128];
+}
+
+public struct sched_param
+{
+    public int sched_priority;
+}
+
+public struct sched_attr
+{
+    public uint size;
+    public uint sched_policy;
+    public ulong sched_flags;
+    public int sched_nice;
+    public uint sched_priority;
+    public ulong sched_runtime;
+    public ulong sched_deadline;
+    public ulong sched_period;
+    public uint sched_util_min;
+    public uint sched_util_max;
 }
 
 public static unsafe partial class LibC
@@ -195,32 +213,4 @@ public static unsafe partial class LibC
     /// <summary>Linux 3.14+.</summary>
     public static int sched_getattr(pid_t pid, sched_attr* attr, uint size, uint flags)
         => (int)syscall(SYS_sched_getattr, (int)pid, attr, size, flags);
-    /// <summary>Linux 4.3+.</summary>
-    public static int membarrier(int cmd, uint flags, int cpu_id)
-        => (int)syscall(SYS_membarrier, cmd, flags, cpu_id);
-    /// <summary>Linux 2.6.13+.</summary>
-    public static int ioprio_get(int which, int who)
-        => (int)syscall(SYS_ioprio_get, which, who);
-    /// <summary>Linux 2.6.13+.</summary>
-    public static int ioprio_set(int which, int who, int ioprio)
-        => (int)syscall(SYS_ioprio_set, which, who, ioprio);
-}
-
-public struct sched_param
-{
-    public int sched_priority;
-}
-
-public struct sched_attr
-{
-    public uint size;
-    public uint sched_policy;
-    public ulong sched_flags;
-    public int sched_nice;
-    public uint sched_priority;
-    public ulong sched_runtime;
-    public ulong sched_deadline;
-    public ulong sched_period;
-    public uint sched_util_min;
-    public uint sched_util_max;
 }

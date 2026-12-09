@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-
 namespace ScuroGuardiano.LibC;
 
 public static partial class LibC

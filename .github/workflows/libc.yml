@@ -98,10 +98,12 @@ jobs:
       - name: Generated constants are up to date
         run: |
           tools/generate-constants.sh "$RUNNER_TEMP/linux-headers"
-          git diff --exit-code -- Sources || {
+          # status, not diff: the generator also adds and deletes files
+          if [ -n "$(git status --porcelain -- Sources)" ]; then
+            git status --short -- Sources
             echo "::error::Generated constants are out of date: run tools/generate-constants.sh (see LibC/README.md)"
             exit 1
-          }
+          fi
 
       - name: Check linux-arm
         run: |

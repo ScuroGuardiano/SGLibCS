@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Generates the constants listed in tools/constants.spec from the kernel UAPI headers of every
 # supported architecture:
-#   Sources/linux.common/constants.g.cs           constants with the same value everywhere
-#   Sources/linux.specific/constants.g.arch-*.cs  constants whose value depends on the architecture
+#   Sources/linux.common/<header>.g.cs           constants with the same value everywhere
+#   Sources/linux.specific/<header>.g.arch-*.cs  constants whose value depends on the architecture
+# where <header> is the @file the constant is listed under (sys/mman.h -> sys/mman.g.cs).
 #
 #   tools/generate-constants.sh <headers root>
 #     <headers root>/{x86,arm64,arm}: headers from tools/install-kernel-headers.sh <version> <arch> <dir>
@@ -12,6 +13,8 @@
 # constants.spec:
 #   @headers <h> ...  starts a group: the headers its constants come from
 #   @type <T>         C# type of the following names: byte, short, ushort, int, uint, long, ulong
+#   @file <h>         the header the following names are written to, as in #include <h>: the glibc header
+#                     that defines most of them, or the kernel header if glibc has none of them
 #   NAME              a constant
 #   NAME=EXPR         a constant named NAME with the value of the C expression EXPR
 #   PREFIX*           every object-like macro and enumerator in the group's headers starting with PREFIX
@@ -33,7 +36,7 @@ archs=(x64 arm64 arm32)
 
 # Names written by hand.
 grep -rhoE 'public static [A-Za-z0-9_*]+ [A-Za-z_][A-Za-z0-9_]* =>' "$sources" --include=*.cs \
-  --exclude='constants.g.*' | awk '{print $4}' | sort -u > "$work/defined"
+  --exclude='*.g.cs' --exclude='*.g.arch-*.cs' | awk '{print $4}' | sort -u > "$work/defined"
 
 # Prints the value of every name for one architecture: "NAME VALUE" (64-bit, signed).
 evaluate() { # <arch> <headers file> <names file>
@@ -78,7 +81,7 @@ csharp_value() { # <type> <value> <name> -> C# expression
   esac
 }
 
-: > "$work/common"; for a in "${archs[@]}"; do : > "$work/specific-$a"; done
+mkdir "$work/out"
 group=0
 flush_group() {
   (( group > 0 )) || return 0
@@ -92,13 +95,13 @@ flush_group() {
     awk '/^enum[^;]*$/ {e = 1; next} e && /^};/ {e = 0} e && match($0, /^[ \t]+[A-Z][A-Za-z0-9_]*[ \t]*([=,]|$)/) {s = substr($0, RSTART, RLENGTH); gsub(/[ \t=,]/, "", s); print s}' "${hdrs[x64]}/$h"
   done | sort -u > "$enums"
   : > "$work/names"; : > "$work/explicit"
-  while read -r type pattern; do
+  while read -r type file pattern; do
     if [[ $pattern == *'*' ]]; then
-      grep -h "^${pattern%\*}" "$macros" "$enums" | awk -v t="$type" '{print t, $1, $1}' >> "$work/names" || true
+      grep -h "^${pattern%\*}" "$macros" "$enums" | awk -v t="$type" -v f="$file" '{print t, $1, $1, f}' >> "$work/names" || true
     elif [[ $pattern == *=* ]]; then
-      echo "$type ${pattern%%=*} ${pattern#*=}" >> "$work/explicit"
+      echo "$type ${pattern%%=*} ${pattern#*=} $file" >> "$work/explicit"
     else
-      echo "$type $pattern $pattern" >> "$work/names"
+      echo "$type $pattern $pattern $file" >> "$work/names"
     fi
   done < "$work/patterns"
   # drop hand-written names, exclusions (except for NAME=EXPR, which also wins over a pattern) and
@@ -114,29 +117,37 @@ flush_group() {
   while read -r n v; do vx[$n]=$v; done < "$work/val-x64"
   while read -r n v; do v64[$n]=$v; done < "$work/val-arm64"
   while read -r n v; do v32[$n]=$v; done < "$work/val-arm32"
-  while read -r type name _; do
+  # $work/out/<file>/{common,arch-<a>}: one directory per header (sys/mman.h -> sys/mman)
+  local out
+  while read -r type name _ file; do
+    out=$work/out/${file%.h}
+    mkdir -p "$out"
     if [[ ${vx[$name]} == "${v64[$name]}" && ${vx[$name]} == "${v32[$name]}" ]]; then
-      echo "    public static $type $name => $(csharp_value "$type" "${vx[$name]}" "$name");" >> "$work/common"
+      echo "    public static $type $name => $(csharp_value "$type" "${vx[$name]}" "$name");" >> "$out/common"
     else
-      echo "    public static $type $name => $(csharp_value "$type" "${vx[$name]}" "$name");" >> "$work/specific-x64"
-      echo "    public static $type $name => $(csharp_value "$type" "${v64[$name]}" "$name");" >> "$work/specific-arm64"
-      echo "    public static $type $name => $(csharp_value "$type" "${v32[$name]}" "$name");" >> "$work/specific-arm32"
+      echo "    public static $type $name => $(csharp_value "$type" "${vx[$name]}" "$name");" >> "$out/arch-x64"
+      echo "    public static $type $name => $(csharp_value "$type" "${v64[$name]}" "$name");" >> "$out/arch-arm64"
+      echo "    public static $type $name => $(csharp_value "$type" "${v32[$name]}" "$name");" >> "$out/arch-arm32"
     fi
   done < "$work/typed"
 }
 
 type=int
+file=
 while read -r line; do
   line=${line%%#*}; read -r -a words <<< "$line"
   (( ${#words[@]} )) || continue
   case ${words[0]} in
     @headers)
-      flush_group; group=$((group + 1))
+      flush_group; group=$((group + 1)); file=
       : > "$work/patterns"; : > "$work/excluded"
       { echo '#include <linux/types.h>'; echo '#include <linux/const.h>'; for h in "${words[@]:1}"; do echo "#include <$h>"; done; } > "$work/headers" ;;
     @type) type=${words[1]} ;;
+    @file) file=${words[1]} ;;
     *) for w in "${words[@]}"; do
-         if [[ $w == '!'* ]]; then echo "${w#!}" >> "$work/excluded"; else echo "$type $w" >> "$work/patterns"; fi
+         if [[ $w == '!'* ]]; then echo "${w#!}" >> "$work/excluded"; continue; fi
+         [[ -n $file ]] || { echo "constants.spec: no @file for $w" >&2; exit 1; }
+         echo "$type $file $w" >> "$work/patterns"
        done ;;
   esac
 done < "$spec"
@@ -156,6 +167,18 @@ write() { # <file> <body>
     echo "}"
   } > "$1"
 }
-write "$sources/linux.common/constants.g.cs" "$work/common"
-for a in "${archs[@]}"; do write "$sources/linux.specific/constants.g.arch-$a.cs" "$work/specific-$a"; done
-echo "common: $(wc -l < "$work/common"), per architecture: $(wc -l < "$work/specific-x64")"
+# Generated files that are no longer produced go away.
+find "$sources/linux.common" "$sources/linux.specific" \( -name '*.g.cs' -o -name '*.g.arch-*.cs' \) -delete
+common=0 specific=0 files=0
+while read -r out; do
+  name=${out#"$work/out/"}
+  mkdir -p "$(dirname "$sources/linux.common/$name")" "$(dirname "$sources/linux.specific/$name")"
+  if [[ -f $out/common ]]; then
+    write "$sources/linux.common/$name.g.cs" "$out/common"; common=$((common + $(wc -l < "$out/common"))); files=$((files + 1))
+  fi
+  if [[ -f $out/arch-x64 ]]; then
+    for a in "${archs[@]}"; do write "$sources/linux.specific/$name.g.arch-$a.cs" "$out/arch-$a"; done
+    specific=$((specific + $(wc -l < "$out/arch-x64"))); files=$((files + 1))
+  fi
+done < <(find "$work/out" -name common -o -name 'arch-x64' | xargs -n1 dirname | sort -u)
+echo "common: $common, per architecture: $specific, in $files files"

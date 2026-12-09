@@ -3,7 +3,7 @@ using static ScuroGuardiano.LibC.LibraryNames;
 
 namespace ScuroGuardiano.LibC;
 
-public unsafe static partial class LibC
+public static unsafe partial class LibC
 {
     [LibraryImport(libc, SetLastError = true, EntryPoint = "creat64")]
     public static partial int creat(byte* pathname, mode_t mode);

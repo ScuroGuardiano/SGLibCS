@@ -33,7 +33,7 @@ public struct open_how {
     public ulong resolve;
 }
 
-public unsafe static partial class LibC
+public static unsafe partial class LibC
 {
     public static int O_ACCMODE => 3;
     public static int O_RDONLY => 0;
@@ -77,7 +77,6 @@ public unsafe static partial class LibC
 
     public static int F_SETLEASE => 1024;
     public static int F_GETLEASE => 1025;
-    public static int F_CANCELLK => 1029;
     public static int F_SETPIPE_SZ => 1031;
     public static int F_GETPIPE_SZ => 1032;
     public static int F_ADD_SEALS => 1033;
@@ -141,5 +140,4 @@ public unsafe static partial class LibC
     {
         return (int)syscall(SYS_openat2, dirfd, pathname, how, size);
     }
-
 }

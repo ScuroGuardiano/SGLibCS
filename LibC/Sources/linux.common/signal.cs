@@ -1,4 +1,3 @@
-using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static ScuroGuardiano.LibC.LibraryNames;
@@ -193,4 +192,7 @@ public static unsafe partial class LibC
 
     [LibraryImport(libc)]
     public static partial int raise(int sig);
+
+    public static int tgkill(pid_t tgid, pid_t tid, int sig)
+        => (int)syscall(SYS_tgkill, (int)tgid, (int)tid, sig);
 }

@@ -40,6 +40,4 @@ public static partial class LibC
 
     public static int F_SETOWN_EX => 15;
     public static int F_GETOWN_EX => 16;
-
-    public static int F_GETOWNER_UIDS => 17;
 }

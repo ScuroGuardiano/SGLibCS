@@ -3,6 +3,136 @@ using static ScuroGuardiano.LibC.LibraryNames;
 
 namespace ScuroGuardiano.LibC;
 
+public struct syscall_arg
+{
+    private ssize_t __value;
+    internal ssize_t Value => __value;
+
+    private unsafe syscall_arg(size_t value) => __value = *(ssize_t*)&value;
+    private syscall_arg(ssize_t value) => __value = value;
+
+    public static implicit operator syscall_arg(size_t arg) => new syscall_arg(arg);
+    public static implicit operator syscall_arg(ssize_t arg) => new syscall_arg(arg);
+    public static implicit operator syscall_arg(long_t arg) => new syscall_arg(arg.Value);
+
+    public static implicit operator syscall_arg(uint arg) => new syscall_arg(new size_t(arg));
+    public static implicit operator syscall_arg(int arg) => new syscall_arg(new ssize_t(arg));
+
+    public unsafe static implicit operator syscall_arg(void* arg) => new syscall_arg(new size_t(arg));
+
+    public static implicit operator ssize_t(syscall_arg arg) => arg.Value;
+    public static explicit operator int(syscall_arg arg) => (int)arg.Value;
+
+    public override string ToString() => Value.ToString();
+}
+
+public struct long_t : IEquatable<long_t>
+{
+    internal ssize_t __value;
+    internal ssize_t Value => __value;
+
+    private long_t(ssize_t value) => __value = value;
+
+    public static implicit operator long(long_t arg) => arg.Value;
+    public static explicit operator int(long_t arg) => (int)arg.Value;
+
+    public static explicit operator long_t(long arg) => new long_t(new ssize_t(arg));
+    public static implicit operator long_t(int arg) => new long_t(arg);
+
+    public override string ToString() => Value.ToString();
+
+    public override int GetHashCode() => Value.GetHashCode();
+
+    public override bool Equals(object? obj)
+    {
+        if (obj != null && obj is long_t v)
+        {
+            return this == v;
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    public bool Equals(long_t v) => this == v;
+
+    public static long_t operator +(long_t v) => new long_t(v.Value);
+    public static long_t operator -(long_t v) => new long_t(-v.Value);
+    public static long_t operator ~(long_t v) => new long_t(~v.Value);
+    public static long_t operator ++(long_t v) => new long_t(v.Value + 1);
+    public static long_t operator --(long_t v) => new long_t(v.Value - 1);
+    public static long_t operator +(long_t v1, long_t v2) => new long_t(v1.Value + v2.Value);
+    public static long_t operator -(long_t v1, long_t v2) => new long_t(v1.Value - v2.Value);
+    public static long_t operator *(long_t v1, long_t v2) => new long_t(v1.Value * v2.Value);
+    public static long_t operator /(long_t v1, long_t v2) => new long_t(v1.Value / v2.Value);
+    public static long_t operator %(long_t v1, long_t v2) => new long_t(v1.Value % v2.Value);
+    public static long_t operator &(long_t v1, long_t v2) => new long_t(v1.Value & v2.Value);
+    public static long_t operator |(long_t v1, long_t v2) => new long_t(v1.Value | v2.Value);
+    public static long_t operator ^(long_t v1, long_t v2) => new long_t(v1.Value ^ v2.Value);
+    public static long_t operator <<(long_t v, int i) => new long_t(v.Value << i);
+    public static long_t operator >>(long_t v, int i) => new long_t(v.Value >> i);
+    public static bool operator ==(long_t v1, long_t v2) => v1.Value == v2.Value;
+    public static bool operator !=(long_t v1, long_t v2) => v1.Value != v2.Value;
+    public static bool operator <(long_t v1, long_t v2) => v1.Value < v2.Value;
+    public static bool operator >(long_t v1, long_t v2) => v1.Value > v2.Value;
+    public static bool operator <=(long_t v1, long_t v2) => v1.Value <= v2.Value;
+    public static bool operator >=(long_t v1, long_t v2) => v1.Value >= v2.Value;
+}
+
+public struct ulong_t : IEquatable<ulong_t>
+{
+    internal size_t __value;
+    internal size_t Value => __value;
+
+    private ulong_t(size_t value) => __value = value;
+
+    public static implicit operator ulong(ulong_t arg) => arg.Value;
+    public static explicit operator uint(ulong_t arg) => (uint)arg.Value;
+
+    public static explicit operator ulong_t(ulong arg) => new ulong_t(new size_t(arg));
+    public static implicit operator ulong_t(uint arg) => new ulong_t(arg);
+
+    public override string ToString() => Value.ToString();
+
+    public override int GetHashCode() => Value.GetHashCode();
+
+    public override bool Equals(object? obj)
+    {
+        if (obj != null && obj is ulong_t v)
+        {
+            return this == v;
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    public bool Equals(ulong_t v) => this == v;
+
+    public static ulong_t operator +(ulong_t v) => new ulong_t(v.Value);
+    public static ulong_t operator ~(ulong_t v) => new ulong_t(~v.Value);
+    public static ulong_t operator ++(ulong_t v) => new ulong_t(v.Value + 1);
+    public static ulong_t operator --(ulong_t v) => new ulong_t(v.Value - 1);
+    public static ulong_t operator +(ulong_t v1, ulong_t v2) => new ulong_t(v1.Value + v2.Value);
+    public static ulong_t operator -(ulong_t v1, ulong_t v2) => new ulong_t(v1.Value - v2.Value);
+    public static ulong_t operator *(ulong_t v1, ulong_t v2) => new ulong_t(v1.Value * v2.Value);
+    public static ulong_t operator /(ulong_t v1, ulong_t v2) => new ulong_t(v1.Value / v2.Value);
+    public static ulong_t operator %(ulong_t v1, ulong_t v2) => new ulong_t(v1.Value % v2.Value);
+    public static ulong_t operator &(ulong_t v1, ulong_t v2) => new ulong_t(v1.Value & v2.Value);
+    public static ulong_t operator |(ulong_t v1, ulong_t v2) => new ulong_t(v1.Value | v2.Value);
+    public static ulong_t operator ^(ulong_t v1, ulong_t v2) => new ulong_t(v1.Value ^ v2.Value);
+    public static ulong_t operator <<(ulong_t v, int i) => new ulong_t(v.Value << i);
+    public static ulong_t operator >>(ulong_t v, int i) => new ulong_t(v.Value >> i);
+    public static bool operator ==(ulong_t v1, ulong_t v2) => v1.Value == v2.Value;
+    public static bool operator !=(ulong_t v1, ulong_t v2) => v1.Value != v2.Value;
+    public static bool operator <(ulong_t v1, ulong_t v2) => v1.Value < v2.Value;
+    public static bool operator >(ulong_t v1, ulong_t v2) => v1.Value > v2.Value;
+    public static bool operator <=(ulong_t v1, ulong_t v2) => v1.Value <= v2.Value;
+    public static bool operator >=(ulong_t v1, ulong_t v2) => v1.Value >= v2.Value;
+}
+
 public static unsafe partial class LibC
 {
     public static int STDIN_FILENO => 0;
@@ -146,8 +276,6 @@ public static unsafe partial class LibC
     public static partial int getlogin_r(byte* buf, size_t bufsize);
     [LibraryImport(libc, SetLastError = true)]
     public static partial int gethostname(byte* name, size_t len);
-    [LibraryImport(libc)]
-    public static partial byte* ctermid(byte* s);
 
     [LibraryImport(libc, SetLastError = true)]
     public static partial long_t pathconf(byte* path, int name);
@@ -277,8 +405,6 @@ public static unsafe partial class LibC
     [LibraryImport(libc, SetLastError = true)]
     public static partial int setdomainname(byte* name, size_t len);
     [LibraryImport(libc, SetLastError = true)]
-    public static partial int setgroups(size_t size, gid_t* list);
-    [LibraryImport(libc, SetLastError = true)]
     public static partial int acct(byte* filename);
 
     [LibraryImport(libc, SetLastError = true)]
@@ -313,21 +439,18 @@ public static unsafe partial class LibC
     [LibraryImport(libc, SetLastError = true)]
     public static partial syscall_arg syscall(syscall_arg number, syscall_arg arg1, syscall_arg arg2, syscall_arg arg3, syscall_arg arg4, syscall_arg arg5, syscall_arg arg6, syscall_arg arg7);
 
-    [LibraryImport(libc, SetLastError = true)]
-    public static partial int renameat2(int olddirfd, byte* oldpath, int newdirfd, byte* newpath, uint flags);
-    [LibraryImport(libc, SetLastError = true)]
-    public static partial int flock(int fd, int operation);
-
     // Raw syscalls.
 
     /// <summary>The kernel thread ID of the calling thread.</summary>
     public static pid_t gettid() => (int)syscall(SYS_gettid);
-    public static int tgkill(pid_t tgid, pid_t tid, int sig)
-        => (int)syscall(SYS_tgkill, (int)tgid, (int)tid, sig);
     /// <summary>Linux 5.9+. <c>CLOSE_RANGE_CLOEXEC</c> needs Linux 5.11+.</summary>
     public static int close_range(uint first, uint last, uint flags)
         => (int)syscall(SYS_close_range, first, last, flags);
     /// <summary>Linux 5.8+. Unlike glibc's faccessat on older versions, the flags are checked by the kernel.</summary>
     public static int faccessat2(int dirfd, byte* pathname, int mode, int flags)
         => (int)syscall(SYS_faccessat2, dirfd, pathname, mode, flags);
+
+    // loff_t: 64-bit on every platform
+    [LibraryImport(libc, SetLastError = true)]
+    public static partial ssize_t copy_file_range(int fd_in, long* off_in, int fd_out, long* off_out, size_t len, uint flags);
 }
