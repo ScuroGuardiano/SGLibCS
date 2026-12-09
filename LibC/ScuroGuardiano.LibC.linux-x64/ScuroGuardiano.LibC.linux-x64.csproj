@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Implementation assembly for linux-x64 (glibc). Packed into ScuroGuardiano.LibC as runtimes/linux-x64/lib. -->
+  <PropertyGroup>
+    <CLibrary>glibc</CLibrary>
+    <Architecture>x64</Architecture>
+    <LibCRid>linux-x64</LibCRid>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <Import Project="../Sources/Sources.targets" />
+
+</Project>

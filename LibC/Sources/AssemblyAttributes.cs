@@ -1,0 +1,5 @@
+using System.Runtime.CompilerServices;
+
+// Every P/Invoke works on blittable types only (pointers, primitives and unmanaged structs), so the
+// runtime marshaller is not needed. This also lets LibraryImport pass the C structs as they are.
+[assembly: DisableRuntimeMarshalling]

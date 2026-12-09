@@ -1,0 +1,23 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>15</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <!-- Package metadata. ScuroGuardiano.LibC is a fork of Tmds.LibC by Tom Deseyn (see README.md). -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Authors>ScuroGuardiano; Tom Deseyn</Authors>
+    <Copyright>Copyright (c) 2019 Tom Deseyn; Copyright (c) 2026 Scuro Guardiano</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/ScuroGuardiano/SGLibCS/tree/master/LibC</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/ScuroGuardiano/SGLibCS/tree/master/LibC</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+  </PropertyGroup>
+</Project>

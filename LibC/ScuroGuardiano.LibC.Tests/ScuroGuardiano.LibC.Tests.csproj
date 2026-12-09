@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Compares the bindings with the C headers: every test writes a small C program with static
+    asserts and compiles it with gcc. Needs gcc, readelf and the kernel UAPI headers of the Linux
+    version the bindings target (tools/install-kernel-headers.sh, see README.md).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Test method names use underscores; C names. -->
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- The platform assembly of the machine that runs the tests. -->
+  <PropertyGroup>
+    <LibCHostArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)</LibCHostArch>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Condition="'$(LibCHostArch)' == 'Arm64'" Include="../ScuroGuardiano.LibC.linux-arm64/ScuroGuardiano.LibC.linux-arm64.csproj" />
+    <ProjectReference Condition="'$(LibCHostArch)' == 'Arm'" Include="../ScuroGuardiano.LibC.linux-arm/ScuroGuardiano.LibC.linux-arm.csproj" />
+    <ProjectReference Condition="'$(LibCHostArch)' != 'Arm64' and '$(LibCHostArch)' != 'Arm'" Include="../ScuroGuardiano.LibC.linux-x64/ScuroGuardiano.LibC.linux-x64.csproj" />
+  </ItemGroup>
+
+</Project>

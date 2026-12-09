@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The package. Its lib/ assembly (compile time, and the fallback) is the linux-x64 build: the API
+    surface is the same on every platform, only values and layouts differ. The platform assemblies go
+    to runtimes/<rid>/lib/, so the runtime loads the one for the machine the app runs on.
+  -->
+  <PropertyGroup>
+    <CLibrary>glibc</CLibrary>
+    <Architecture>x64</Architecture>
+    <PackageId>ScuroGuardiano.LibC</PackageId>
+    <Description>Raw bindings to Linux and glibc APIs (syscalls, constants and structs up to Linux 7.3) for linux-x64, linux-arm64 and linux-arm. Fork of Tmds.LibC by Tom Deseyn.</Description>
+    <PackageTags>libc;linux;glibc;syscall;pinvoke;io_uring</PackageTags>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);LibCPackRuntimeAssemblies</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <Import Project="../Sources/Sources.targets" />
+
+  <ItemGroup>
+    <LibCRuntimeProject Include="../ScuroGuardiano.LibC.linux-x64/ScuroGuardiano.LibC.linux-x64.csproj" />
+    <LibCRuntimeProject Include="../ScuroGuardiano.LibC.linux-arm64/ScuroGuardiano.LibC.linux-arm64.csproj" />
+    <LibCRuntimeProject Include="../ScuroGuardiano.LibC.linux-arm/ScuroGuardiano.LibC.linux-arm.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../LICENSE" Pack="true" PackagePath="" />
+    <None Include="../README.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <Target Name="LibCPackRuntimeAssemblies">
+    <MSBuild Projects="@(LibCRuntimeProject)" Targets="Build" Properties="Configuration=$(Configuration)" />
+    <MSBuild Projects="@(LibCRuntimeProject)" Targets="GetLibCRuntimeAssembly" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_LibCPackedRuntimeAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="@(_LibCPackedRuntimeAssembly)" PackagePath="runtimes/%(_LibCPackedRuntimeAssembly.Rid)/lib/$(TargetFramework)/" />
+    </ItemGroup>
+  </Target>
+
+</Project>
