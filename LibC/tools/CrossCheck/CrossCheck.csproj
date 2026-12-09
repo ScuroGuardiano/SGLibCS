@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Checks a platform assembly of ScuroGuardiano.LibC that cannot run on this machine (used for
+    linux-arm in CI): writes C programs with static asserts for its struct layouts and constants, and
+    lists its P/Invoke symbols. tools/check-cross.sh compiles them for the target with clang.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- A build tool, not part of the library: no analyzers beyond the defaults. -->
+    <AnalysisLevel>latest</AnalysisLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+</Project>

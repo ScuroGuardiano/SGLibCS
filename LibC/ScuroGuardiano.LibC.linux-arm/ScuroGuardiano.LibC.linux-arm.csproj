@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Implementation assembly for linux-arm (glibc). Packed into ScuroGuardiano.LibC as runtimes/linux-arm/lib. -->
+  <PropertyGroup>
+    <CLibrary>glibc</CLibrary>
+    <Architecture>arm32</Architecture>
+    <LibCRid>linux-arm</LibCRid>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <Import Project="../Sources/Sources.targets" />
+
+</Project>

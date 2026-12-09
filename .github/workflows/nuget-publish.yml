@@ -71,6 +71,12 @@ jobs:
               kind=mathcore
               artifact=mathcore-packages
               ;;
+            ScuroGuardiano.LibC)
+              # Packs the platform assemblies of every RID itself; tested by libc.yml.
+              kind=project
+              project=LibC/ScuroGuardiano.LibC/ScuroGuardiano.LibC.csproj
+              artifact=packages
+              ;;
             # A single-project library: <Lib>) kind=project; project="<path to .csproj>"; artifact=packages ;;
             *)
               echo "::error::Releasing '$lib' is not configured in nuget-publish.yml"

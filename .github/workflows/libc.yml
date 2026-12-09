@@ -1,0 +1,137 @@
+# Tests ScuroGuardiano.LibC against the Linux 7.3 UAPI headers and the glibc of every platform it ships:
+#   test:  linux-x64 and linux-arm64 natively, net11.0 and netstandard2.0 builds (dotnet test compares
+#          everything with the C headers)
+#   cross: linux-arm with clang and the cross glibc (tools/check-cross.sh), and checks that the
+#          generated constants are up to date with tools/constants.spec
+#   pack:  the package, uploaded as the "libc-packages" artifact (releases are made by nuget-publish.yml)
+name: LibC
+
+on:
+  pull_request:
+    paths:
+      - "LibC/**"
+      - ".github/workflows/libc.yml"
+  push:
+    branches: [master]
+    paths:
+      - "LibC/**"
+      - ".github/workflows/libc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: libc-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: LibC
+
+env:
+  KERNEL_VERSION: "7.3"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  test:
+    name: test (${{ matrix.rid }}, ${{ matrix.tfm }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        tfm: [net11.0, netstandard2.0]
+        rid: [linux-x64, linux-arm64]
+        include:
+          - { rid: linux-x64, os: ubuntu-latest }
+          - { rid: linux-arm64, os: ubuntu-24.04-arm }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc libbluetooth-dev
+
+      - name: Install Linux UAPI headers
+        run: tools/install-kernel-headers.sh "$KERNEL_VERSION" "$RUNNER_TEMP/linux-headers"
+
+      - name: Test
+        env:
+          TFM: ${{ matrix.tfm }}
+        run: C_INCLUDE_PATH="$RUNNER_TEMP/linux-headers" dotnet test --project ScuroGuardiano.LibC.Tests -p:LibCTargetFramework="$TFM"
+
+  cross:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang gcc libbluetooth-dev \
+            libc6-dev-armhf-cross libc6-dev-arm64-cross
+
+      - name: Install Linux UAPI headers
+        run: |
+          for arch in x86 arm64 arm; do
+            tools/install-kernel-headers.sh "$KERNEL_VERSION" "$arch" "$RUNNER_TEMP/linux-headers/$arch"
+          done
+
+      - name: Generated constants are up to date
+        run: |
+          tools/generate-constants.sh "$RUNNER_TEMP/linux-headers"
+          # status, not diff: the generator also adds and deletes files
+          if [ -n "$(git status --porcelain -- Sources)" ]; then
+            git status --short -- Sources
+            echo "::error::Generated constants are out of date: run tools/generate-constants.sh (see LibC/README.md)"
+            exit 1
+          fi
+
+      - name: Check linux-arm
+        run: |
+          for tfm in net11.0 netstandard2.0; do
+            tools/check-cross.sh arm32 "$RUNNER_TEMP/linux-headers/arm" "$tfm"
+          done
+
+  pack:
+    needs: [test, cross]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Pack
+        run: dotnet pack ScuroGuardiano.LibC -c Release -o "$RUNNER_TEMP/packages"
+
+      - name: Upload packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: libc-packages
+          path: ${{ runner.temp }}/packages/*.nupkg
+          if-no-files-found: error
+          retention-days: 7

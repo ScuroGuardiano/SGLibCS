@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="ScuroGuardiano.LibC/ScuroGuardiano.LibC.csproj" />
+  <Project Path="ScuroGuardiano.LibC.linux-x64/ScuroGuardiano.LibC.linux-x64.csproj" />
+  <Project Path="ScuroGuardiano.LibC.linux-arm64/ScuroGuardiano.LibC.linux-arm64.csproj" />
+  <Project Path="ScuroGuardiano.LibC.linux-arm/ScuroGuardiano.LibC.linux-arm.csproj" />
+  <Project Path="ScuroGuardiano.LibC.Tests/ScuroGuardiano.LibC.Tests.csproj" />
+</Solution>
