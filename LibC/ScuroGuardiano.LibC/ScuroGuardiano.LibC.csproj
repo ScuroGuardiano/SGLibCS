@@ -22,6 +22,15 @@
     <LibCRuntimeProject Include="../ScuroGuardiano.LibC.linux-arm/ScuroGuardiano.LibC.linux-arm.csproj" />
   </ItemGroup>
 
+  <!--
+    Referenced only so that restoring this project restores them too (a clean `dotnet pack` would
+    otherwise build them without project.assets.json). PrivateAssets keeps them out of the
+    package dependencies; the assemblies are packed by LibCPackRuntimeAssemblies below.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="@(LibCRuntimeProject)" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="../LICENSE" Pack="true" PackagePath="" />
     <None Include="../README.md" Pack="true" PackagePath="" />
