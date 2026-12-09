@@ -72,7 +72,8 @@ internal static class Constants
         foreach (var h in headers) c.Append(CultureInfo.InvariantCulture, $"#include <{h}>\n");
         foreach (var (name, value) in constants.Where(x => !IsKernelOnly(x.Name) && !IsSyscall(x.Name)))
         {
-            c.Append(CultureInfo.InvariantCulture, $"#ifdef {name}\n{Assert(name, value)}#endif\n");
+            var check = SpeedBaudRate(name) is { } baud ? SpeedAssert(libc, name, baud) : Assert(name, value);
+            c.Append(CultureInfo.InvariantCulture, $"#ifdef {name}\n{check}#endif\n");
         }
 
         File.WriteAllText(Path.Combine(outDir, "constants.c"), c.ToString());
@@ -92,6 +93,26 @@ internal static class Constants
         }
 
         File.WriteAllText(Path.Combine(outDir, "syscalls.c"), c.ToString());
+    }
+
+    // The baud rate a speed_t constant stands for, or null for any other constant.
+    private static uint? SpeedBaudRate(string name) => name switch
+    {
+        "EXTA" => 19200,
+        "EXTB" => 38400,
+        "B0" => null,
+        _ when Regex.IsMatch(name, @"^B\d+$") => uint.Parse(name[1..], CultureInfo.InvariantCulture),
+        _ => null,
+    };
+
+    // The B* speed constants follow the glibc the process runs on (see termios.cs): the baud rate
+    // itself since glibc 2.42, the CBAUD code before. Check the one the target headers have.
+    private static string SpeedAssert(Type libc, string name, uint baud)
+    {
+        var toCbaud = libc.GetNestedType("TermiosSpeed", BindingFlags.NonPublic)!
+            .GetMethod("ToCbaud", BindingFlags.Public | BindingFlags.Static)!;
+        var cbaud = (uint)toCbaud.Invoke(null, [baud])!;
+        return $"#if __GLIBC__ > 2 || (__GLIBC__ == 2 && __GLIBC_MINOR__ >= 42)\n{Assert(name, baud)}#else\n{Assert(name, cbaud)}#endif\n";
     }
 
     private static string Assert(string expression, object value, string? name = null) =>

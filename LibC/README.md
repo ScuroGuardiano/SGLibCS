@@ -63,6 +63,8 @@ doing anything else.
   - `sigval` members are `sival_int` and `sival_ptr`, as in C.
   - `io_sqring_offsets`/`io_cqring_offsets`: the last field is `user_addr` (Linux 6.5+), not `resv2`.
   - `statx` has the fields up to Linux 7.3 (`stx_mnt_id`, `stx_dio_*`, `stx_subvol`, `stx_atomic_write_*`).
+  - Terminal speeds (`B*`) work on glibc 2.42 and later, where `B9600` with the old value 13 would
+    have set 13 baud (see [Platform notes](#platform-notes)).
 - **New in this fork** (Linux 7.3 UAPI):
   - ~1100 constants generated from the kernel headers (io_uring, mount API, pidfd, Landlock, futex2,
     `MADV_`/`MAP_`/`MFD_`, `F_`/`AT_`/`RESOLVE_`, `STATX_`, `SCHED_`, `RWF_`, `FALLOC_FL_`, inotify,
@@ -130,6 +132,13 @@ size as long as the fields the kernel does not know stay zero.
   `__xstat`-style symbols, which every glibc version exports, so the bindings work on glibc older than 2.33.
 - `waitid` and friends race with the .NET runtime, which reaps the children it starts from its own
   SIGCHLD handler.
+- **Terminal speeds follow the running glibc.** glibc 2.42 changed `speed_t`: `B9600` used to be the
+  CBAUD code 13, now it is 9600, and `cfgetospeed`/`cfsetospeed`/`cfgetispeed`/`cfsetispeed` became new
+  `GLIBC_2.42` symbols (the old ones stay as compat symbols for old binaries). A P/Invoke binds the
+  newest version, so the `B*` constants (and `EXTA`/`EXTB`) are worked out at runtime: the baud rate on
+  glibc ≥ 2.42, the CBAUD code before, just as a C program compiled against that glibc sees them. Use the
+  constants, not numbers; `B9600 == 9600` tells which encoding is in use. `c_cflag & CBAUD` holds the
+  kernel's CBAUD code on every version.
 
 ## Building and testing
 

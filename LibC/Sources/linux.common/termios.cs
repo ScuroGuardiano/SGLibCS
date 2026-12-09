@@ -45,6 +45,71 @@ public static unsafe partial class LibC
     [LibraryImport(libc, SetLastError = true)]
     public static partial pid_t tcgetsid(int fd);
 
+    // glibc 2.42 changed what a speed_t holds. Before it, B9600 was the CBAUD code 13 and
+    // cfgetospeed/cfsetospeed took and returned such codes. Since 2.42 a speed_t is the baud rate
+    // itself (B9600 == 9600) and cf{get,set}{i,o}speed are new GLIBC_2.42 symbols; the old ones are
+    // kept only as compat symbols for programs linked against older glibc. P/Invoke resolves a
+    // symbol without a version, so it always gets the default one: the new functions on glibc
+    // >= 2.42. Passing them a CBAUD code does not fail, it asks for that many baud (13 for
+    // B9600). So the B* constants follow the glibc the process runs on, like they do in C.
+    // (B9600 == 9600 tells which one it is.)
+    // termios.c_cflag & CBAUD still holds CBAUD codes on every glibc: that is the kernel's field.
+
+    private static uint Speed(uint baud) => TermiosSpeed.IsBaudRate ? baud : TermiosSpeed.ToCbaud(baud);
+
+    // No SetLastError: probing must not overwrite the errno a caller has yet to read.
+    [LibraryImport(libc, EntryPoint = "cfsetospeed")]
+    private static partial int cfsetospeed_probe(termios* p, speed_t speed);
+
+    private static class TermiosSpeed
+    {
+        public static readonly bool IsBaudRate = Probe();
+
+        // The old cfsetospeed fails with EINVAL for 9600, which is not a CBAUD code (the codes stop
+        // at 0x100f); the new one accepts any baud rate.
+        private static bool Probe()
+        {
+            termios t = default;
+            return cfsetospeed_probe(&t, 9600) == 0;
+        }
+
+        // The CBAUD codes of asm-generic/termbits.h, which glibc used for speed_t before 2.42.
+        public static uint ToCbaud(uint baud) => baud switch
+        {
+            50 => 1,
+            75 => 2,
+            110 => 3,
+            134 => 4,
+            150 => 5,
+            200 => 6,
+            300 => 7,
+            600 => 8,
+            1200 => 9,
+            1800 => 10,
+            2400 => 11,
+            4800 => 12,
+            9600 => 13,
+            19200 => 14,
+            38400 => 15,
+            57600 => 0x1001,
+            115200 => 0x1002,
+            230400 => 0x1003,
+            460800 => 0x1004,
+            500000 => 0x1005,
+            576000 => 0x1006,
+            921600 => 0x1007,
+            1000000 => 0x1008,
+            1152000 => 0x1009,
+            1500000 => 0x100a,
+            2000000 => 0x100b,
+            2500000 => 0x100c,
+            3000000 => 0x100d,
+            3500000 => 0x100e,
+            4000000 => 0x100f,
+            _ => throw new ArgumentOutOfRangeException(nameof(baud)),
+        };
+    }
+
     public static byte VINTR    =>  0;
     public static byte VQUIT    =>  1;
     public static byte VERASE   =>  2;
@@ -122,36 +187,36 @@ public static unsafe partial class LibC
     public static uint VT0 => 0;
     public static uint VT1 => 16384;
     public static uint B0 => 0;
-    public static uint B50 => 1;
-    public static uint B75 => 2;
-    public static uint B110 => 3;
-    public static uint B134 => 4;
-    public static uint B150 => 5;
-    public static uint B200 => 6;
-    public static uint B300 => 7;
-    public static uint B600 => 8;
-    public static uint B1200 => 9;
-    public static uint B1800 => 10;
-    public static uint B2400 => 11;
-    public static uint B4800 => 12;
-    public static uint B9600 => 13;
-    public static uint B19200 => 14;
-    public static uint B38400 => 15;
-    public static uint B57600 => 4097;
-    public static uint B115200 => 4098;
-    public static uint B230400 => 4099;
-    public static uint B460800 => 4100;
-    public static uint B500000 => 4101;
-    public static uint B576000 => 4102;
-    public static uint B921600 => 4103;
-    public static uint B1000000 => 4104;
-    public static uint B1152000 => 4105;
-    public static uint B1500000 => 4106;
-    public static uint B2000000 => 4107;
-    public static uint B2500000 => 4108;
-    public static uint B3000000 => 4109;
-    public static uint B3500000 => 4110;
-    public static uint B4000000 => 4111;
+    public static uint B50 => Speed(50);
+    public static uint B75 => Speed(75);
+    public static uint B110 => Speed(110);
+    public static uint B134 => Speed(134);
+    public static uint B150 => Speed(150);
+    public static uint B200 => Speed(200);
+    public static uint B300 => Speed(300);
+    public static uint B600 => Speed(600);
+    public static uint B1200 => Speed(1200);
+    public static uint B1800 => Speed(1800);
+    public static uint B2400 => Speed(2400);
+    public static uint B4800 => Speed(4800);
+    public static uint B9600 => Speed(9600);
+    public static uint B19200 => Speed(19200);
+    public static uint B38400 => Speed(38400);
+    public static uint B57600 => Speed(57600);
+    public static uint B115200 => Speed(115200);
+    public static uint B230400 => Speed(230400);
+    public static uint B460800 => Speed(460800);
+    public static uint B500000 => Speed(500000);
+    public static uint B576000 => Speed(576000);
+    public static uint B921600 => Speed(921600);
+    public static uint B1000000 => Speed(1000000);
+    public static uint B1152000 => Speed(1152000);
+    public static uint B1500000 => Speed(1500000);
+    public static uint B2000000 => Speed(2000000);
+    public static uint B2500000 => Speed(2500000);
+    public static uint B3000000 => Speed(3000000);
+    public static uint B3500000 => Speed(3500000);
+    public static uint B4000000 => Speed(4000000);
     public static uint CSIZE => 48;
     public static uint CS5 => 0;
     public static uint CS6 => 16;
@@ -172,8 +237,8 @@ public static unsafe partial class LibC
     public static uint NOFLSH => 128;
     public static uint TOSTOP => 256;
     public static uint IEXTEN => 32768;
-    public static uint EXTA => 14;
-    public static uint EXTB => 15;
+    public static uint EXTA => B19200;
+    public static uint EXTB => B38400;
     public static uint CBAUD => 4111;
     public static uint CBAUDEX => 4096;
     public static uint CIBAUD => 269418496;
