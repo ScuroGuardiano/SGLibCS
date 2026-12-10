@@ -42,7 +42,20 @@ namespace ScuroGuardiano.Slugify
         }
 
         /// <summary>
-        /// Disable trimming spaces at the start and the end or text to slugify
+        /// <para>
+        /// Disable trimming white spaces at the start and the end or text to slugify.
+        /// </para>
+        /// <para>
+        /// Please note that unless your <see cref="WithAllowedCharacters"/> contains given white space,
+        /// without call to <see cref="WithoutRemovingLeadingReplacements"/> and <see cref="WithoutRemovingTrailingReplacements"/>
+        /// result will be trimmed anyways. The reason is that by default spaces are replaced with <see cref="ReplaceWith"/>.
+        /// </para>
+        /// <para>
+        /// Example: <c>"  Bob " -> "--bob-" -> [Replacement trim] -> "bob"</c>
+        /// </para>
+        /// <para>
+        /// Also if you enable <see cref="CollapseReplacement"/>, then spaces will get collapsed to single replacement char
+        /// </para>
         /// </summary>
         /// <returns></returns>
         public SlugifierBuilder NoTrim()
