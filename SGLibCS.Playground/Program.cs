@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was co-authored with an AI
+//
+// Model: Gemini 4 Neon
+// ====================================
+
 // See https://aka.ms/new-console-template for more information
 using ScuroGuardiano.Ports.Ms;
 

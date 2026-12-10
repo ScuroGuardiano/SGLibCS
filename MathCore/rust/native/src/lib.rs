@@ -1,3 +1,11 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// Model: Gemini 4 Neon
+// ====================================
+
 //! Native (C ABI) face of [`math_core_shim`], loaded by `ScuroGuardiano.Ports.MathCore.Native`
 //! through P/Invoke. Only the ABI lives here.
 //!

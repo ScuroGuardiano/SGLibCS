@@ -1,3 +1,10 @@
+<!-- ==================================== -->
+<!-- ====== AI TRANSPARENCY NOTICE ====== -->
+<!-- This file was created by an AI -->
+<!-- -->
+<!-- Model: Claude Opus 5.5 -->
+<!-- ==================================== -->
+
 <Solution>
   <Project Path="ScuroGuardiano.LibC/ScuroGuardiano.LibC.csproj" />
   <Project Path="ScuroGuardiano.LibC.linux-x64/ScuroGuardiano.LibC.linux-x64.csproj" />

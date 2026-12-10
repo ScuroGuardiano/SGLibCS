@@ -1,3 +1,10 @@
+<!-- ==================================== -->
+<!-- ====== AI TRANSPARENCY NOTICE ====== -->
+<!-- This file was created by an AI -->
+<!-- -->
+<!-- Model: Claude Opus 5.5 -->
+<!-- ==================================== -->
+
 <Solution>
   <Project Path="ScuroGuardiano.Ports.MathCore/ScuroGuardiano.Ports.MathCore.csproj" />
   <Project Path="ScuroGuardiano.Ports.MathCore.Native/ScuroGuardiano.Ports.MathCore.Native.csproj" />

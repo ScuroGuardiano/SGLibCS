@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
+
+# ====================================
+# ====== AI TRANSPARENCY NOTICE ======
+# This file was created by an AI
+#
+# Model: Claude Opus 5.5
+# Model: Gemini 4 Neon
+# ====================================
+
 # Installs the Linux UAPI headers of a kernel version for an architecture, like
 # `make ARCH=<arch> headers_install` does, without a full kernel checkout or build.
 #

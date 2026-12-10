@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// ====================================
+
 namespace ScuroGuardiano.Ports.MathCore.Exceptions;
 
 /// <summary>The LaTeX input is invalid. The converter stays usable.</summary>

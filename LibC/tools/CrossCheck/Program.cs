@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// ====================================
+
 // CrossCheck layouts   <assembly> <pointer size> <StructTests.cs> <out dir>
 // CrossCheck constants <assembly> <ConstantsTests.cs> <out dir>
 // CrossCheck imports   <assembly>

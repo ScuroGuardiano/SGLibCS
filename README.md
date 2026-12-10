@@ -1,3 +1,11 @@
+<!-- ==================================== -->
+<!-- ====== AI TRANSPARENCY NOTICE ====== -->
+<!-- This file was co-authored with an AI -->
+<!-- -->
+<!-- Model: Claude Opus 5.5 -->
+<!-- Model: Gemini 4 Neon -->
+<!-- ==================================== -->
+
 # SGLibCS - Various Libraries for .NET
 
 Set of my libraries or libraries ported from other languages by me for .NET.

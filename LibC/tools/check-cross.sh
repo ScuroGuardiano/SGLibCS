@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
+
+# ====================================
+# ====== AI TRANSPARENCY NOTICE ======
+# This file was created by an AI
+#
+# Model: Claude Opus 5.5
+# Model: Gemini 4 Neon
+# ====================================
+
 # Checks the platform assembly of an architecture this machine cannot run, against that architecture's
 # glibc and kernel headers: struct layouts and SizeOf, constants, syscall numbers, and that every
 # P/Invoke symbol exists in its glibc.

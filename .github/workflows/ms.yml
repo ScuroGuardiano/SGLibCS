@@ -1,3 +1,10 @@
+# ====================================
+# ====== AI TRANSPARENCY NOTICE ======
+# This file was created by an AI
+#
+# Model: Gemini 4 Neon
+# ====================================
+
 # Builds, tests (net11.0 and netstandard2.0), and packs ScuroGuardiano.Ports.Ms.
 # Releases are made by nuget-publish.yml on ScuroGuardiano.Ports.Ms/v<version> tags.
 name: Ms

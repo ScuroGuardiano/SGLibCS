@@ -1,3 +1,10 @@
+<!-- ==================================== -->
+<!-- ====== AI TRANSPARENCY NOTICE ====== -->
+<!-- This file was co-authored with an AI -->
+<!-- -->
+<!-- Model: Claude Opus 5.5 -->
+<!-- ==================================== -->
+
 # ScuroGuardiano.LibC
 
 Raw .NET bindings for the Linux C library (glibc) and kernel interfaces: functions, constants and

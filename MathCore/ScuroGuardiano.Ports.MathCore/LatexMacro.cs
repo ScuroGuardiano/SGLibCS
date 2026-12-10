@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// ====================================
+
 namespace ScuroGuardiano.Ports.MathCore;
 
 /// <summary>A custom macro, equivalent to <c>\newcommand{\Name}{Definition}</c>; use <c>#1</c>, <c>#2</c>… for arguments.</summary>

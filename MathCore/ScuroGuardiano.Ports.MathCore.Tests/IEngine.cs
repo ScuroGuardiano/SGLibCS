@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// ====================================
+
 namespace ScuroGuardiano.Ports.MathCore.Tests;
 
 /// <summary>Lets one test class run against both engines (see the Native*/Wasm* subclasses).</summary>

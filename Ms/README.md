@@ -1,3 +1,10 @@
+<!-- ==================================== -->
+<!-- ====== AI TRANSPARENCY NOTICE ====== -->
+<!-- This file was co-authored with an AI -->
+<!-- -->
+<!-- Model: Gemini 4 Neon -->
+<!-- ==================================== -->
+
 # ScuroGuardiano.Ports.Ms — Port of [vercel/ms](https://github.com/vercel/ms) for .NET
 
 Use this package to easily convert human-readable time durations to and from milliseconds or `TimeSpan`.

@@ -1,3 +1,11 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// Model: Gemini 4 Neon
+// ====================================
+
 namespace ScuroGuardiano.Ports.MathCore;
 
 /// <summary>Configuration of an <see cref="ILatexToMathML"/> converter (either engine). Mirrors math-core's <c>MathCoreConfig</c>.</summary>
