@@ -8,7 +8,7 @@ namespace ScuroGuardiano.LibC.Tests;
 internal sealed class CProgram : IDisposable
 {
     // Newer gcc versions warn about the dummy arguments the function tests pass ((T*)1).
-    private const string Warnings = "-Werror -Wno-stringop-overflow -Wno-stringop-overread -Wno-deprecated-declarations";
+    private static readonly string[] Warnings = ["-Werror", "-Wno-stringop-overflow", "-Wno-stringop-overread", "-Wno-deprecated-declarations"];
 
     private readonly StringBuilder _program = new();
     private readonly string _directory = Directory.CreateTempSubdirectory("libc-tests-").FullName;
@@ -71,12 +71,26 @@ internal sealed class CProgram : IDisposable
         var output = Path.Combine(_directory, "program");
         File.WriteAllText(source, _program.ToString());
 
-        // 32-bit glibc platforms are bound with _FILE_OFFSET_BITS=64 (the *64 entry points).
-        var offset64 = IntPtr.Size == 4 ? "-D_FILE_OFFSET_BITS=64" : "";
-        var startInfo = new ProcessStartInfo("gcc", $"{source} {Warnings} {offset64} -o {output} -lpthread -ldl")
+        var startInfo = new ProcessStartInfo("gcc")
         {
             RedirectStandardError = true,
         };
+        startInfo.ArgumentList.Add(source);
+        foreach (var warning in Warnings)
+        {
+            startInfo.ArgumentList.Add(warning);
+        }
+
+        // 32-bit glibc platforms are bound with _FILE_OFFSET_BITS=64 (the *64 entry points).
+        if (IntPtr.Size == 4)
+        {
+            startInfo.ArgumentList.Add("-D_FILE_OFFSET_BITS=64");
+        }
+
+        startInfo.ArgumentList.Add("-o");
+        startInfo.ArgumentList.Add(output);
+        startInfo.ArgumentList.Add("-lpthread");
+        startInfo.ArgumentList.Add("-ldl");
 
         using var gcc = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start gcc");
         var errors = gcc.StandardError.ReadToEnd();
