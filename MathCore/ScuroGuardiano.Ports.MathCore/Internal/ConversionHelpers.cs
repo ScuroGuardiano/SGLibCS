@@ -9,8 +9,15 @@ internal static class ConversionHelpers
     private const int FlagGlobalState = 2;
 
     /// <summary>The <c>flags</c> argument of a conversion call.</summary>
-    public static int Flags(MathDisplay display, bool globalState) =>
-        (display == MathDisplay.Block ? FlagBlock : 0) | (globalState ? FlagGlobalState : 0);
+    public static int Flags(MathDisplay display, bool globalState)
+    {
+        if (!Enum.IsDefined(display))
+        {
+            throw new ArgumentOutOfRangeException(nameof(display), display, "Unknown MathDisplay value.");
+        }
+
+        return (display == MathDisplay.Block ? FlagBlock : 0) | (globalState ? FlagGlobalState : 0);
+    }
 
     /// <summary>Returns the result or throws <see cref="LatexConversionException"/>.</summary>
     public static ConversionResult Unwrap(ConversionOutcome outcome, string latex) => outcome switch

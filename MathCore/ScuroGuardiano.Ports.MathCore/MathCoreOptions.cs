@@ -30,7 +30,11 @@ public sealed record MathCoreOptions
     /// <summary>Unicode substitution policy. Default: <see cref="MathCore.UnicodeSubstitution.Conventional"/>.</summary>
     public UnicodeSubstitution UnicodeSubstitution { get; init; } = UnicodeSubstitution.Conventional;
 
-    /// <summary>CSS class for unknown commands (with <see cref="IgnoreUnknownCommands"/>). <see langword="null"/> = <c>math-core-unknown-cmd</c>.</summary>
+    /// <summary>
+    /// CSS class list for unknown commands (with <see cref="IgnoreUnknownCommands"/>). <see langword="null"/> = <c>math-core-unknown-cmd</c>.
+    /// Multiple classes may be separated by ASCII spaces (<c>' '</c>). Must not contain HTML-special characters
+    /// (<c>"</c>, <c>'</c>, <c>&lt;</c>, <c>&gt;</c>, <c>&amp;</c>), control characters, or other whitespace.
+    /// </summary>
     public string? UnknownCommandCssClass { get; init; }
 
     /// <summary>Indentation used when pretty-printing. Default: 4 spaces.</summary>
@@ -39,7 +43,11 @@ public sealed record MathCoreOptions
     /// <summary>How many macro expansions one snippet may perform (guards against <c>\def\a{\a}</c>). <see langword="null"/> = 1000.</summary>
     public int? MaxExpansions { get; init; }
 
-    /// <summary>Prefix for every generated <c>id</c> attribute (not URL-escaped).</summary>
+    /// <summary>
+    /// Prefix for every generated <c>id</c> and <c>href="#..."</c> attribute (not HTML- or URL-escaped).
+    /// Must not contain HTML-special characters (<c>"</c>, <c>'</c>, <c>&lt;</c>, <c>&gt;</c>, <c>&amp;</c>),
+    /// whitespace, or control characters.
+    /// </summary>
     public string IdPrefix { get; init; } = "";
 
     /// <summary>Predefined macros. A macro may use any other macro of the list, in any order.</summary>
@@ -65,11 +73,32 @@ public sealed record MathCoreOptions
             ArgumentOutOfRangeException.ThrowIfNegative(max, nameof(MaxExpansions));
         }
 
+        ValidateHtmlAttributeToken(IdPrefix, allowAsciiSpace: false, nameof(IdPrefix));
+        if (UnknownCommandCssClass is not null)
+        {
+            ValidateHtmlAttributeToken(UnknownCommandCssClass, allowAsciiSpace: true, nameof(UnknownCommandCssClass));
+        }
+
         foreach (var macro in Macros)
         {
             if (macro.Name is null || macro.Definition is null)
             {
                 throw new ArgumentException("Macro names and definitions must not be null.", nameof(Macros));
+            }
+        }
+    }
+
+    private static void ValidateHtmlAttributeToken(string value, bool allowAsciiSpace, string paramName)
+    {
+        foreach (var c in value)
+        {
+            if (c is '"' or '\'' or '<' or '>' or '&' || char.IsControl(c) || (char.IsWhiteSpace(c) && (!allowAsciiSpace || c != ' ')))
+            {
+                throw new ArgumentException(
+                    allowAsciiSpace
+                        ? $"{paramName} must not contain HTML-special characters, control characters, or non-space whitespace."
+                        : $"{paramName} must not contain HTML-special characters, whitespace, or control characters.",
+                    paramName);
             }
         }
     }

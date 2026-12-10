@@ -55,7 +55,7 @@
 
   <!-- Libraries in the package: either all prebuilt ones, or just the host's. -->
   <ItemGroup Condition="'$(MathCoreNativeLibsDir)' != ''">
-    <None Include="$(MathCoreNativeLibsDir)/**/*math_core_native.*" Pack="true" PackagePath="runtimes/%(RecursiveDir)native/%(Filename)%(Extension)" Visible="false" />
+    <None Include="$(MathCoreNativeLibsDir)/**/*math_core_native.so;$(MathCoreNativeLibsDir)/**/*math_core_native.dylib;$(MathCoreNativeLibsDir)/**/*math_core_native.dll" Pack="true" PackagePath="runtimes/%(RecursiveDir)native/%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>
   <ItemGroup Condition="'$(MathCoreNativeLibsDir)' == ''">
     <None Include="$(MathCoreNativeLib)" Pack="true" PackagePath="runtimes/$(NETCoreSdkRuntimeIdentifier)/native/" Visible="false" />

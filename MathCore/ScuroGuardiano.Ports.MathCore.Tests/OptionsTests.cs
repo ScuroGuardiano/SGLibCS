@@ -138,10 +138,15 @@ public abstract class OptionsTests<TEngine>
     public void Invalid_options_are_rejected()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Indentation.Spaces(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Indentation.Spaces(Indentation.MaxSpaceCount + 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Indentation.Spaces(int.MaxValue));
         Assert.Throws<ArgumentOutOfRangeException>(() => TEngine.Create(new() { MaxExpansions = -1 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => TEngine.Create(new() { PrettyPrint = (PrettyPrint)42 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => TEngine.Create(new() { UnicodeSubstitution = (UnicodeSubstitution)42 }));
         Assert.Throws<ArgumentException>(() => TEngine.Create(new() { Macros = [new(null!, "x")] }));
+
+        using var multiClass = TEngine.Create(new() { IgnoreUnknownCommands = true, UnknownCommandCssClass = "math-err highlight" });
+        Assert.Contains("class=\"math-err highlight\"", multiClass.Convert(@"\foo").MathML, StringComparison.Ordinal);
     }
 }
 

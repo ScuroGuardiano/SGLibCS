@@ -167,10 +167,10 @@ public sealed class NativeEngineTests
     }
 
     [Fact]
-    public void Large_input_is_encoded_through_a_pooled_buffer()
+    public void Large_input_converts_accurately()
     {
         using var converter = new LatexToMathML();
-        var latex = string.Join('+', Enumerable.Range(0, 5000)); // ~24 KB, beyond the stackalloc threshold
+        var latex = string.Join('+', Enumerable.Range(0, 5000)); // ~24 KB UTF-16 input
 
         var mathml = converter.Convert(latex).MathML;
 
@@ -181,6 +181,46 @@ public sealed class NativeEngineTests
     public void Invalid_limits_are_rejected()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new LatexToMathML(limits: new() { MaxStackBytes = -1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new LatexToMathML(limits: new() { MaxStackBytes = NativeLimits.MaxAllowedStackBytes + 1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new LatexToMathML(limits: new() { MaxStackBytes = long.MaxValue }));
+        using var maxValid = new LatexToMathML(limits: new() { MaxStackBytes = NativeLimits.MaxAllowedStackBytes });
+        Assert.Equal("<math><mi>x</mi></math>", maxValid.Convert("x").MathML);
+    }
+
+    [Fact]
+    public void Global_gdef_and_short_trigger_do_not_crash_on_small_stack_thread()
+    {
+        // Default GlobalGroup=false: \gdef still persists in GlobalState across calls.
+        using var converter = new LatexToMathML();
+        var def = @"\gdef\bomb{" + new string('{', 40) + @"\bomb" + new string('}', 40) + "}";
+        converter.ConvertWithGlobalState(def);
+
+        var ex = OnSmallStackThread(() =>
+            Assert.Throws<LatexConversionException>(() => converter.ConvertWithGlobalState(@"\bomb")));
+        Assert.NotEmpty(ex.Error.Message);
+    }
+
+    [Fact]
+    public void Global_group_newcommand_and_short_trigger_do_not_crash_on_small_stack_thread()
+    {
+        using var converter = new LatexToMathML(new() { GlobalGroup = true });
+        var def = @"\newcommand{\bomb}{" + new string('{', 40) + @"\bomb" + new string('}', 40) + "}";
+        converter.ConvertWithGlobalState(def);
+
+        var ex = OnSmallStackThread(() =>
+            Assert.Throws<LatexConversionException>(() => converter.ConvertWithGlobalState(@"\bomb")));
+        Assert.NotEmpty(ex.Error.Message);
+    }
+
+    [Fact]
+    public void Configured_recursive_macro_and_short_trigger_do_not_crash_on_small_stack_thread()
+    {
+        var body = new string('{', 40) + @"\bomb" + new string('}', 40);
+        using var converter = new LatexToMathML(new() { Macros = [new("bomb", body)] });
+
+        var ok = OnSmallStackThread(() => converter.TryConvert(@"\bomb", MathDisplay.Inline, out _, out _));
+
+        Assert.False(ok);
     }
 
     private static void InterlockedMax(ref int target, int value)

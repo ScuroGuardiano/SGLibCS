@@ -51,7 +51,7 @@ public sealed class LatexToMathML : ILatexToMathML
 
         _handle.Dispose();
         throw status == NativeStatus.MacroError
-            ? JsonContract.ParseMacroError(message!)
+            ? JsonContract.ParseMacroError(RequirePayload(status, message))
             : Failure(status, message);
     }
 
@@ -90,7 +90,7 @@ public sealed class LatexToMathML : ILatexToMathML
 
         var status = (NativeStatus)NativeMethods.ConvertAll(_handle, json, (nuint)json.Length, out var result);
         return status == NativeStatus.Ok
-            ? JsonContract.ParseOutcomes(result!, count)
+            ? JsonContract.ParseOutcomes(RequirePayload(status, result), count)
             : throw Failure(status, result);
     }
 
@@ -125,10 +125,13 @@ public sealed class LatexToMathML : ILatexToMathML
         return status switch
         {
             NativeStatus.Ok => new ConversionOutcome.Success(new ConversionResult(result ?? "", (ConversionWarnings)warnings)),
-            NativeStatus.LatexError => new ConversionOutcome.Failure(JsonContract.ParseLatexError(result!)),
+            NativeStatus.LatexError => new ConversionOutcome.Failure(JsonContract.ParseLatexError(RequirePayload(status, result))),
             _ => throw Failure(status, result),
         };
     }
+
+    private static string RequirePayload(NativeStatus status, string? payload) =>
+        payload ?? throw new MathCoreException($"math-core native library returned {status} with a null payload.");
 
     private static MathCoreException Failure(NativeStatus status, string? message) => status == NativeStatus.Panic
         ? new MathCoreEngineException(EngineFailure.Panic, $"math-core panicked: {message}", message)
