@@ -83,4 +83,4 @@ This project contains code from [Apache Lucene](https://github.com/apache/lucene
 Full text of their license is available in `APACHE-LUCENE-LICENSE` file.
 
 ## License
-MIT
+Apache-2.0
