@@ -221,13 +221,49 @@ pub fn new_converter(config_json: &[u8]) -> Result<LatexToMathML, Reply> {
     build_converter(parse_config(config_json)?)
 }
 
+/// Maximum number of spaces permitted per indentation level.
+pub const MAX_INDENT_SPACES: u32 = 64;
+
+fn is_unsafe_html_attr_char(c: char) -> bool {
+    matches!(c, '"' | '\'' | '<' | '>' | '&') || c.is_control()
+}
+
+fn validate_config(dto: &ConfigDto) -> Result<(), Reply> {
+    if dto.indent_spaces > MAX_INDENT_SPACES {
+        return Err(invalid(format!(
+            "indentSpaces must be at most {MAX_INDENT_SPACES}"
+        )));
+    }
+    if dto
+        .id_prefix
+        .chars()
+        .any(|c| is_unsafe_html_attr_char(c) || c.is_whitespace())
+    {
+        return Err(invalid(
+            "idPrefix must not contain HTML-special characters, whitespace, or control characters",
+        ));
+    }
+    if let Some(ref class) = dto.unknown_command_css_class
+        && class
+            .chars()
+            .any(|c| is_unsafe_html_attr_char(c) || (c.is_whitespace() && c != ' '))
+    {
+        return Err(invalid(
+            "unknownCommandCssClass must not contain HTML-special characters, control characters, or non-space whitespace",
+        ));
+    }
+    Ok(())
+}
+
 /// Parses a JSON [`ConfigDto`]; empty input means the default configuration.
 pub fn parse_config(config_json: &[u8]) -> Result<ConfigDto, Reply> {
-    if config_json.is_empty() {
-        Ok(ConfigDto::default())
+    let dto = if config_json.is_empty() {
+        ConfigDto::default()
     } else {
-        serde_json::from_slice(config_json).map_err(|e| invalid(format!("invalid config: {e}")))
-    }
+        serde_json::from_slice(config_json).map_err(|e| invalid(format!("invalid config: {e}")))?
+    };
+    validate_config(&dto)?;
+    Ok(dto)
 }
 
 /// Default of [`ConfigDto::max_expansions`], i.e. math-core's `MaxExpansions::default()`.
@@ -235,25 +271,174 @@ pub fn default_max_expansions() -> u32 {
     MaxExpansions::default().0
 }
 
-/// Commands with which LaTeX input can define macros (as supported by math-core).
-pub const MACRO_DEFINING_COMMANDS: [&[u8]; 6] = [
+/// Commands with which LaTeX input can define macros (as supported by math-core, plus
+/// `\edef`, `\xdef`, and `\DeclareMathOperator` defensively).
+pub const MACRO_DEFINING_COMMANDS: [&[u8]; 9] = [
     br"\def",
     br"\gdef",
+    br"\edef",
+    br"\xdef",
     br"\let",
     br"\newcommand",
     br"\providecommand",
     br"\renewcommand",
+    br"\DeclareMathOperator",
 ];
 
-/// Whether `input` may define macros. Conservative: also true for e.g. `\definecolor`.
+/// Whether `input` may define macros. Checks that a matching control word is not immediately
+/// followed by another ASCII letter, so commands such as `\definecolor` or `\letter` do not
+/// trigger false positives.
 pub fn may_define_macros(input: &[u8]) -> bool {
-    MACRO_DEFINING_COMMANDS
+    let mut i = 0;
+    while i < input.len() {
+        if input[i] == b'\\' {
+            let rest = &input[i..];
+            for cmd in MACRO_DEFINING_COMMANDS {
+                if rest.starts_with(cmd)
+                    && !rest.get(cmd.len()).is_some_and(u8::is_ascii_alphabetic)
+                {
+                    return true;
+                }
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Escapes HTML-special characters inside `<merror class="..."><mtext>\...</mtext></merror>`
+/// emitted by `math-core` 0.9.0 for `Node::UnknownCommand`. Upstream emits `cmd_name` verbatim
+/// (so e.g. `\<` with `ignoreUnknownCommands` produces invalid XML `<mtext>\<</mtext>`).
+///
+/// Only runs when `warnings.has_unknown_commands()` is set, returns `mathml` unchanged without
+/// allocating when nothing needs escaping, and is idempotent if upstream already escapes entities.
+fn sanitize_unknown_command_mathml(mathml: String, warnings: &Warnings) -> String {
+    if !warnings.has_unknown_commands() {
+        return mathml;
+    }
+    sanitize_unknown_command_mathml_inner(mathml)
+}
+
+const PRESERVED_HTML_ENTITIES: [&str; 6] = ["&lt;", "&gt;", "&amp;", "&quot;", "&#39;", "&#x27;"];
+
+fn preserved_entity_at(s: &str) -> Option<&'static str> {
+    PRESERVED_HTML_ENTITIES
         .iter()
-        .any(|cmd| input.windows(cmd.len()).any(|w| w == *cmd))
+        .copied()
+        .find(|entity| s.starts_with(entity))
+}
+
+fn unknown_cmd_needs_escaping(cmd: &str) -> bool {
+    let bytes = cmd.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'<' | b'>' | b'"' | b'\'' => return true,
+            b'&' => {
+                if let Some(entity) = preserved_entity_at(&cmd[i..]) {
+                    i += entity.len();
+                    continue;
+                }
+                return true;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+fn push_escaped_unknown_cmd(buf: &mut String, cmd: &str) {
+    let mut i = 0;
+    while i < cmd.len() {
+        let rest = &cmd[i..];
+        let ch = rest.chars().next().expect("i < cmd.len()");
+        match ch {
+            '<' => {
+                buf.push_str("&lt;");
+                i += 1;
+            }
+            '>' => {
+                buf.push_str("&gt;");
+                i += 1;
+            }
+            '"' => {
+                buf.push_str("&quot;");
+                i += 1;
+            }
+            '\'' => {
+                buf.push_str("&#39;");
+                i += 1;
+            }
+            '&' => {
+                if let Some(entity) = preserved_entity_at(rest) {
+                    buf.push_str(entity);
+                    i += entity.len();
+                } else {
+                    buf.push_str("&amp;");
+                    i += 1;
+                }
+            }
+            _ => {
+                buf.push(ch);
+                i += ch.len_utf8();
+            }
+        }
+    }
+}
+
+fn sanitize_unknown_command_mathml_inner(mathml: String) -> String {
+    const OPEN: &str = "<merror class=\"";
+    const MID: &str = "\"><mtext>\\";
+    const CLOSE: &str = "</mtext></merror>";
+
+    let mut out: Option<String> = None;
+    let mut cursor = 0;
+    let mut copied_up_to = 0;
+
+    while let Some(rel_open) = mathml[cursor..].find(OPEN) {
+        let open_pos = cursor + rel_open;
+        let attr_start = open_pos + OPEN.len();
+        let Some(rel_mid) = mathml[attr_start..].find(MID) else {
+            break;
+        };
+        let class_attr = &mathml[attr_start..attr_start + rel_mid];
+        // Ensure `MID` closed the very same `class="..."` attribute rather than spanning tags.
+        if class_attr
+            .bytes()
+            .any(|b| matches!(b, b'"' | b'<' | b'>'))
+        {
+            cursor = attr_start;
+            continue;
+        }
+        let cmd_start = attr_start + rel_mid + MID.len();
+        let Some(rel_close) = mathml[cmd_start..].find(CLOSE) else {
+            break;
+        };
+        let cmd_end = cmd_start + rel_close;
+        let cmd = &mathml[cmd_start..cmd_end];
+
+        if unknown_cmd_needs_escaping(cmd) {
+            let buf = out.get_or_insert_with(|| String::with_capacity(mathml.len() + 8));
+            buf.push_str(&mathml[copied_up_to..cmd_start]);
+            push_escaped_unknown_cmd(buf, cmd);
+            copied_up_to = cmd_end;
+        }
+        cursor = cmd_end + CLOSE.len();
+    }
+
+    match out {
+        Some(mut buf) => {
+            buf.push_str(&mathml[copied_up_to..]);
+            buf
+        }
+        None => mathml,
+    }
 }
 
 /// Builds a converter from a parsed configuration.
 pub fn build_converter(dto: ConfigDto) -> Result<LatexToMathML, Reply> {
+    validate_config(&dto)?;
     let (config, macros) = dto.into_parts();
     let (names, macros): (Vec<String>, Vec<(String, String)>) = macros
         .into_iter()
@@ -285,7 +470,11 @@ fn reply_of(
     display: MathDisplay,
 ) -> Reply {
     match result {
-        Ok(r) => (Status::Ok, r.mathml.into_bytes(), warning_bits(&r.warnings)),
+        Ok(r) => {
+            let warnings = warning_bits(&r.warnings);
+            let mathml = sanitize_unknown_command_mathml(r.mathml, &r.warnings);
+            (Status::Ok, mathml.into_bytes(), warnings)
+        }
         Err(e) => (
             Status::LatexError,
             to_json(&latex_error_json(&e, latex, display)),
@@ -345,15 +534,13 @@ pub enum SnippetResultJson {
     Err { error: LatexErrorJson },
 }
 
-/// Converts many snippets at once, resolving forward `\ref`s between them.
-///
-/// Input: `[{"latex": "...", "block": true}, ...]`.
-/// Output: `[{"mathml": "...", "warnings": 0} | {"error": {...}}, ...]`, in input order.
-pub fn convert_all(conv: &LatexToMathML, snippets_json: &[u8]) -> Reply {
-    let snippets: Vec<SnippetDto> = match serde_json::from_slice(snippets_json) {
-        Ok(s) => s,
-        Err(e) => return invalid(format!("invalid snippet list: {e}")),
-    };
+/// Parses a JSON array of [`SnippetDto`]s for [`convert_parsed_snippets`].
+pub fn parse_snippets(snippets_json: &[u8]) -> Result<Vec<SnippetDto>, Reply> {
+    serde_json::from_slice(snippets_json).map_err(|e| invalid(format!("invalid snippet list: {e}")))
+}
+
+/// Converts already-parsed snippets, resolving forward `\ref`s between them.
+pub fn convert_parsed_snippets(conv: &LatexToMathML, snippets: &[SnippetDto]) -> Reply {
     let input: Vec<(&str, MathDisplay)> = snippets
         .iter()
         .map(|s| {
@@ -372,7 +559,7 @@ pub fn convert_all(conv: &LatexToMathML, snippets_json: &[u8]) -> Reply {
         .map(|(r, (latex, display))| match r {
             Ok(r) => SnippetResultJson::Ok {
                 warnings: warning_bits(&r.warnings),
-                mathml: r.mathml,
+                mathml: sanitize_unknown_command_mathml(r.mathml, &r.warnings),
             },
             Err(e) => SnippetResultJson::Err {
                 error: latex_error_json(&e, latex, *display),
@@ -380,6 +567,17 @@ pub fn convert_all(conv: &LatexToMathML, snippets_json: &[u8]) -> Reply {
         })
         .collect();
     (Status::Ok, to_json(&results), 0)
+}
+
+/// Converts many snippets at once, resolving forward `\ref`s between them.
+///
+/// Input: `[{"latex": "...", "block": true}, ...]`.
+/// Output: `[{"mathml": "...", "warnings": 0} | {"error": {...}}, ...]`, in input order.
+pub fn convert_all(conv: &LatexToMathML, snippets_json: &[u8]) -> Reply {
+    match parse_snippets(snippets_json) {
+        Ok(snippets) => convert_parsed_snippets(conv, &snippets),
+        Err(reply) => reply,
+    }
 }
 
 #[cfg(test)]
@@ -490,9 +688,120 @@ mod tests {
     #[test]
     fn detects_macro_definitions() {
         assert!(may_define_macros(br"\newcommand{\a}{x}\a"));
+        assert!(may_define_macros(br"\newcommand*{\a}{x}\a"));
         assert!(may_define_macros(br"x \def\a{y}"));
+        assert!(may_define_macros(br"\gdef\a{y}"));
+        assert!(may_define_macros(br"\global\def\a{y}"));
+        assert!(may_define_macros(br"\edef\a{y}"));
+        assert!(may_define_macros(br"\xdef\a{y}"));
+        assert!(may_define_macros(br"\let\a=\b"));
+        assert!(may_define_macros(br"\renewcommand{\a}{x}"));
+        assert!(may_define_macros(br"\providecommand{\a}{x}"));
+        assert!(may_define_macros(br"\DeclareMathOperator*{\op}{op}"));
+        assert!(may_define_macros(br"\def"));
+        assert!(!may_define_macros(br"\definecolor{x}{rgb}{1,0,0}"));
+        assert!(!may_define_macros(br"\default"));
+        assert!(!may_define_macros(br"\letter"));
         assert!(!may_define_macros(br"\left( \frac{a}{b} \right)"));
         assert_eq!(default_max_expansions(), 1000);
+    }
+
+    #[test]
+    fn validates_config_html_attributes_and_indentation() {
+        // Multi-class CSS with ASCII spaces is allowed.
+        assert!(parse_config(br#"{"unknownCommandCssClass":"err warn"}"#).is_ok());
+        assert!(parse_config(br#"{"idPrefix":"eq-1:"}"#).is_ok());
+        assert!(parse_config(br#"{"indentSpaces":64}"#).is_ok());
+
+        for bad in [
+            r#"{"unknownCommandCssClass":"a\" onclick=\"x"}"#,
+            r#"{"unknownCommandCssClass":"a'b"}"#,
+            r#"{"unknownCommandCssClass":"a<b"}"#,
+            r#"{"unknownCommandCssClass":"a>b"}"#,
+            r#"{"unknownCommandCssClass":"a&b"}"#,
+            r#"{"unknownCommandCssClass":"a\nb"}"#,
+            r#"{"unknownCommandCssClass":"a\tb"}"#,
+            r#"{"unknownCommandCssClass":"a\u0000b"}"#,
+            r#"{"idPrefix":"eq \""}"#,
+            r#"{"idPrefix":"eq-a b"}"#,
+            r#"{"idPrefix":"eq<1>"}"#,
+            r#"{"idPrefix":"eq&1"}"#,
+            r#"{"idPrefix":"eq'1"}"#,
+            r#"{"idPrefix":"eq\n1"}"#,
+            r#"{"indentSpaces":65}"#,
+        ] {
+            let err = parse_config(bad.as_bytes()).unwrap_err();
+            assert_eq!(err.0, Status::InvalidArgument, "should reject {bad}");
+        }
+    }
+
+    #[test]
+    fn escapes_html_special_chars_in_unknown_commands() {
+        let c = conv(r#"{"ignoreUnknownCommands":true,"annotation":true}"#);
+        let reply = convert_local(&c, br"\< + \foo + \<", 0);
+        assert_eq!(reply.0, Status::Ok);
+        assert_eq!(reply.2, WARN_UNKNOWN_COMMANDS);
+        let mathml = String::from_utf8(reply.1).unwrap();
+        assert!(
+            mathml.contains(r#"<merror class="math-core-unknown-cmd"><mtext>\&lt;</mtext></merror>"#),
+            "{mathml}"
+        );
+        assert!(
+            mathml.contains(r#"<merror class="math-core-unknown-cmd"><mtext>\foo</mtext></merror>"#),
+            "{mathml}"
+        );
+        assert!(!mathml.contains(r"<mtext>\<</mtext>"), "{mathml}");
+
+        // Empty unknownCommandCssClass also escapes \<.
+        let empty_cls = conv(r#"{"ignoreUnknownCommands":true,"unknownCommandCssClass":""}"#);
+        let empty_out = ok(convert_local(&empty_cls, br"\<", 0));
+        assert_eq!(
+            empty_out,
+            r#"<math><merror class=""><mtext>\&lt;</mtext></merror></math>"#
+        );
+
+        // Same sanitization applies in convert_all.
+        let batch = ok(convert_all(&c, br#"[{"latex":"\\<"}]"#));
+        let v: serde_json::Value = serde_json::from_str(&batch).unwrap();
+        let batch_mathml = v[0]["mathml"].as_str().unwrap();
+        assert!(
+            batch_mathml
+                .contains(r#"<merror class="math-core-unknown-cmd"><mtext>\&lt;</mtext></merror>"#),
+            "{batch_mathml}"
+        );
+    }
+
+    #[test]
+    fn sanitize_unknown_command_is_idempotent_and_handles_all_special_chars_and_preceding_merror() {
+        // Already-escaped entities are preserved (idempotent if upstream ever escapes them).
+        for escaped in [
+            r#"<math><merror class="math-core-unknown-cmd"><mtext>\&lt;</mtext></merror></math>"#,
+            r#"<math><merror class="math-core-unknown-cmd"><mtext>\&gt;</mtext></merror></math>"#,
+            r#"<math><merror class="math-core-unknown-cmd"><mtext>\&amp;</mtext></merror></math>"#,
+            r#"<math><merror class="math-core-unknown-cmd"><mtext>\&quot;</mtext></merror></math>"#,
+            r#"<math><merror class="math-core-unknown-cmd"><mtext>\&#39;</mtext></merror></math>"#,
+            r#"<math><merror class="math-core-unknown-cmd"><mtext>\&#x27;</mtext></merror></math>"#,
+        ] {
+            assert_eq!(
+                sanitize_unknown_command_mathml_inner(escaped.to_owned()),
+                escaped
+            );
+        }
+
+        // Raw <, >, &, ", ' are all escaped, and running a second time is a no-op.
+        let raw = r#"<math><merror class="c"><mtext>\<</mtext></merror><merror class="c"><mtext>\></mtext></merror><merror class="c"><mtext>\&</mtext></merror><merror class="c"><mtext>\"</mtext></merror><merror class="c"><mtext>\'</mtext></merror></math>"#;
+        let expected = r#"<math><merror class="c"><mtext>\&lt;</mtext></merror><merror class="c"><mtext>\&gt;</mtext></merror><merror class="c"><mtext>\&amp;</mtext></merror><merror class="c"><mtext>\&quot;</mtext></merror><merror class="c"><mtext>\&#39;</mtext></merror></math>"#;
+        let once = sanitize_unknown_command_mathml_inner(raw.to_owned());
+        assert_eq!(once, expected);
+        assert_eq!(sanitize_unknown_command_mathml_inner(once), expected);
+
+        // A non-unknown-command <merror class="other"> preceding a real unknown command must not
+        // cause cross-tag attribute scanning or corrupt the earlier element.
+        let with_other = r#"<math><merror class="other"><mi>x</mi></merror><merror class="math-core-unknown-cmd"><mtext>\<</mtext></merror></math>"#;
+        assert_eq!(
+            sanitize_unknown_command_mathml_inner(with_other.to_owned()),
+            r#"<math><merror class="other"><mi>x</mi></merror><merror class="math-core-unknown-cmd"><mtext>\&lt;</mtext></merror></math>"#
+        );
     }
 
     #[test]

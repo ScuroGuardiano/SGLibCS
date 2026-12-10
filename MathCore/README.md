@@ -161,13 +161,13 @@ written into module memory; the native engine passes the .NET string itself (UTF
 * `[LibraryImport]` (source-generated, AOT-safe) calls into `math_core_native`. The converter is a
   Rust `Box` owned by a `SafeHandle`, so disposing it while calls are in flight is safe.
 * All marshalling is left to the runtime's source generator: the LaTeX `string` is **pinned and
-  passed as `char*`** (UTF-16, no copy, explicit length, so a NUL inside the input reaches
-  math-core like in the Wasm engine); JSON goes in as a pinned `ReadOnlySpan<byte>`; results come
-  back as `out string` through a `[CustomMarshaller]` that decodes the NUL-terminated UTF-8 from
-  Rust and hands it back to `mcn_string_free`.
+  passed as `char*`** (UTF-16, no managed copy, explicit length, so a NUL inside the input reaches
+  math-core like in the Wasm engine; Rust decodes it to UTF-8 on entry); JSON goes in as a pinned
+  `ReadOnlySpan<byte>`; results come back as `out string` through a `[CustomMarshaller]` that
+  decodes the NUL-terminated UTF-8 from Rust and hands it back to `mcn_string_free`.
 * **Panics** never cross the FFI boundary (since Rust 1.81 that aborts the process): every export
-  runs under `catch_unwind`, and a custom panic hook records message and location instead of
-  printing to your stderr.
+  runs under `catch_unwind` (including payload conversion and panic-message extraction), and a
+  custom panic hook records message and location instead of printing to your stderr.
 * **Threads**: the converter sits behind a Rust `RwLock`. Fresh-state calls (`Convert`,
   `TryConvert`, `ConvertAll`) share it; `ConvertWithGlobalState` and `ResetGlobalState` take it
   exclusively. If a panic interrupts a global-state call, the global state is reset (as in Wasm).
@@ -207,26 +207,33 @@ The native engine runs inside your process like any native code: no timeout, no 
 math-core parses recursively, using about 1.5–2.7 KiB of stack per nesting level (release build),
 and **a native stack overflow cannot be caught: it terminates the process**. A .NET thread pool
 thread has ~1.5 MB of stack on Linux, so without countermeasures ~1000 nested `{…}` (2 KB of input)
-would be enough. So, for each call, the library estimates the stack the input may need and, if the
-calling thread has less left, runs the conversion on a separately allocated stack (via
-[`stacker`](https://crates.io/crates/stacker)):
+would be enough. So, for each call, the library acquires the converter lock and estimates the stack
+the input may need; if the calling thread has less left, it runs the conversion on a separately
+allocated stack (via [`stacker`](https://crates.io/crates/stacker)):
 
 * estimate = 256 KiB + 2 KiB per input byte (measured worst case ~0.76 KiB per byte);
-* if the input can define macros (`\def`, `\gdef`, `\let`, `\newcommand`, `\providecommand`,
-  `\renewcommand`), or with `GlobalGroup` in global-state calls, the estimate is multiplied by
-  `MaxExpansions + 1`, because every expansion can nest another copy of the definition;
-* capped at `NativeLimits.MaxStackBytes` (default 256 MiB). This is reserved address space: pages
-  are only committed as deep as the conversion actually goes. Short inputs need no extra stack.
+* if the input can define macros (`\def`, `\gdef`, `\edef`, `\xdef`, `\let`, `\newcommand`,
+  `\providecommand`, `\renewcommand`, `\DeclareMathOperator`, matched at control-word boundaries so
+  `\definecolor` does not false-positive), or when macros exist in `MathCoreOptions.Macros` or in
+  persistent global state (including `\gdef`/`\global\def` even when `GlobalGroup` is `false`,
+  reset by `ResetGlobalState` or panic recovery) and the input contains `\`, the estimate uses
+  `max(input length, tracked macro length) × (MaxExpansions + 1)`;
+* `ConvertAll` decodes the JSON snippet array before estimating stack across snippets (so JSON
+  Unicode escapes cannot bypass detection and cross-snippet macros are accounted for);
+* capped at `NativeLimits.MaxStackBytes` (default 256 MiB, maximum 1 GiB). This is reserved address
+  space: pages are only committed as deep as the conversion actually goes. Short inputs without
+  macros need no extra stack.
 
-Verified: 20 000 nested braces, and a recursive macro nesting 40 levels per expansion, both
-convert (or fail with a `LatexError`) from a thread with only 256 KiB of stack.
+Verified: 20 000 nested braces, and recursive macros nesting 40 levels per expansion (inline, via
+`MathCoreOptions.Macros`, or defined via `\gdef` / `\global\def` / `GlobalGroup` and triggered by a
+short call), all convert (or fail with a `LatexError`) from a thread with only 256 KiB of stack.
 
-**Residual risk**: the cap can still be exceeded by input crafted for it. Measured with the
-defaults, a 430-byte macro that nests 200 levels per expansion (200 000 levels after 1000
-expansions) **crashes the process** with `Stack overflow.`. A larger cap moves the threshold
-(1 GiB survives that input) but doesn't remove it, and lowering `MaxExpansions` (e.g. to 100) moves
-it ~10× further. For input you don't control, use the Wasm engine: the same input ends in a
-`MathCoreEngineException` there.
+**Residual risk**: the cap can still be exceeded by input crafted for it (such as macros with deep
+nesting per expansion or exponential argument duplication). Measured with the defaults, a 430-byte
+macro that nests 200 levels per expansion (200 000 levels after 1000 expansions) **crashes the
+process** with `Stack overflow.`. A larger cap moves the threshold (1 GiB survives that input) but
+doesn't remove it, and lowering `MaxExpansions` (e.g. to 100) moves it ~10× further. For input you
+don't control, use the Wasm engine: the same input ends in a `MathCoreEngineException` there.
 
 ### Wasm: limits
 
@@ -239,10 +246,15 @@ it ~10× further. For input you don't control, use the Wasm engine: the same inp
 ### Both
 
 Still limit input length before converting. math-core escapes HTML in its output (test
-`Output_is_html_escaped`), but if you put MathML from untrusted sources into a page, follow the
+`Output_is_html_escaped`), and the Rust shim also escapes HTML-special characters in unknown command
+names (such as `\<` when `IgnoreUnknownCommands` is `true`) so the MathML remains well-formed XML.
+If you put MathML from untrusted sources into a page, follow the
 [OWASP XSS Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html)
-as usual (e.g. use a CSP). `IdPrefix` is **not** escaped (same as in math-core), so don't pass
-user input there.
+as usual (e.g. use a CSP). Both `IdPrefix` and `UnknownCommandCssClass` are emitted verbatim by
+math-core; `MathCoreOptions.Validate()` and the Rust shim reject HTML-special characters
+(`"`, `'`, `<`, `>`, `&`), control characters, and disallowed whitespace (any whitespace in
+`IdPrefix`; anything other than ASCII space in `UnknownCommandCssClass`), but you should still
+treat them as trusted configuration and not pass untrusted user input there.
 
 Both Rust libraries export test hooks (`mcn_test_panic`; `__mc_test_panic`, `__mc_test_spin`).
 They are reachable only through internal API (`InternalsVisibleTo` for the test project).

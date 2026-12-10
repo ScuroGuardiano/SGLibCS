@@ -9,13 +9,17 @@ public readonly record struct Indentation
         SpaceCount = spaces;
     }
 
+    /// <summary>Maximum number of spaces permitted per indentation level.</summary>
+    public const int MaxSpaceCount = 64;
+
     /// <summary>Indent with one tab character per level.</summary>
     public static Indentation Tab => new(true, 0);
 
-    /// <summary>Indent with <paramref name="count"/> spaces per level.</summary>
+    /// <summary>Indent with <paramref name="count"/> spaces per level (0 to <see cref="MaxSpaceCount"/>).</summary>
     public static Indentation Spaces(int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MaxSpaceCount);
         return new(false, count);
     }
 

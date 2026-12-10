@@ -26,6 +26,11 @@ internal static class JsonContract
             .Select(s =>
             {
                 ArgumentNullException.ThrowIfNull(s.Latex, nameof(snippets));
+                if (!Enum.IsDefined(s.Display))
+                {
+                    throw new ArgumentOutOfRangeException(nameof(snippets), s.Display, "Unknown MathDisplay value.");
+                }
+
                 return new SnippetDto(s.Latex, s.Display == MathDisplay.Block);
             })
             .ToArray();
