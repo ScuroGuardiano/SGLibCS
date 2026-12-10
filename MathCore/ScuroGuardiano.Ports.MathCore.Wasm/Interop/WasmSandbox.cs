@@ -188,18 +188,18 @@ internal sealed class WasmSandbox : IDisposable
             return 0;
         }
 
+        if (memoryByteLength < 0 || (ulong)ptr + len > (ulong)memoryByteLength)
+        {
+            throw new MathCoreEngineException(
+                EngineFailure.Trap,
+                $"The sandbox returned an out-of-bounds payload descriptor (ptr={ptr}, len={len}, memory={memoryByteLength}).");
+        }
+
         if (len > int.MaxValue)
         {
             throw new MathCoreEngineException(
                 EngineFailure.OutOfMemory,
                 $"The sandbox returned a payload of {len:N0} bytes, which exceeds the maximum supported host buffer size ({int.MaxValue:N0} bytes).");
-        }
-
-        if ((ulong)ptr + len > (ulong)memoryByteLength)
-        {
-            throw new MathCoreEngineException(
-                EngineFailure.Trap,
-                $"The sandbox returned an out-of-bounds payload descriptor (ptr={ptr}, len={len}, memory={memoryByteLength}).");
         }
 
         return (int)len;

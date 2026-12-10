@@ -231,10 +231,15 @@ public sealed class WasmSandboxTests
         Assert.Equal(0, Wasm.Interop.WasmSandbox.ValidatePayloadBounds(uint.MaxValue, 0, memorySize));
         Assert.Equal(128, Wasm.Interop.WasmSandbox.ValidatePayloadBounds(1024, 128, memorySize));
 
-        // Length >= 2 GiB previously overflowed signed int and threw ArgumentOutOfRangeException.
+        // Valid in-bounds payload with length >= 2 GiB (e.g. under SandboxLimits.None) is OOM.
         var oom = Assert.Throws<MathCoreEngineException>(
             () => Wasm.Interop.WasmSandbox.ValidatePayloadBounds(0, (uint)int.MaxValue + 1u, 4L * 1024 * 1024 * 1024));
         Assert.Equal(EngineFailure.OutOfMemory, oom.Reason);
+
+        // Corrupted out-of-bounds descriptor with length >= 2 GiB must Trap (poisoning the sandbox).
+        var corruptedLarge = Assert.Throws<MathCoreEngineException>(
+            () => Wasm.Interop.WasmSandbox.ValidatePayloadBounds(0, (uint)int.MaxValue + 1u, memorySize));
+        Assert.Equal(EngineFailure.Trap, corruptedLarge.Reason);
 
         var oob = Assert.Throws<MathCoreEngineException>(
             () => Wasm.Interop.WasmSandbox.ValidatePayloadBounds((uint)memorySize - 4u, 8u, memorySize));
