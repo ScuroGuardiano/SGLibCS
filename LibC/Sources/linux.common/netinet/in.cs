@@ -306,9 +306,20 @@ public static unsafe partial class LibC
     public static in_port_t ntohs(in_port_t port)
         => htons(port);
 
-    public static int GROUP_FILTER_SIZE(int numsrc) =>
-        SizeOf.group_filter - SizeOf.sockaddr_storage
-            + numsrc * SizeOf.sockaddr_storage;
+    public static int GROUP_FILTER_SIZE(int numsrc)
+    {
+#if NET8_0_OR_GREATER
+        ArgumentOutOfRangeException.ThrowIfNegative(numsrc);
+#else
+        if (numsrc < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(numsrc));
+        }
+#endif
+
+        return checked(SizeOf.group_filter - SizeOf.sockaddr_storage
+            + numsrc * SizeOf.sockaddr_storage);
+    }
 
     public static int SOL_IP => 0;
     public static int SOL_IPV6 => 41;

@@ -190,7 +190,7 @@ public static unsafe partial class LibC
     public static void* SIG_DFL => (void*)0;
     public static void* SIG_IGN => (void*)1;
 
-    [LibraryImport(libc)]
+    [LibraryImport(libc, SetLastError = true)]
     public static partial int raise(int sig);
 
     public static int tgkill(pid_t tgid, pid_t tid, int sig)

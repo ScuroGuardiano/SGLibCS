@@ -389,7 +389,7 @@ public static unsafe partial class LibC
     [LibraryImport(libc, SetLastError = true)]
     public static partial int brk(void* addr);
     [LibraryImport(libc, SetLastError = true)]
-    public static partial void* sbrk(size_t increment);
+    public static partial void* sbrk(ssize_t increment);
     [LibraryImport(libc, SetLastError = true)]
     public static partial int vhangup();
     [LibraryImport(libc, SetLastError = true)]

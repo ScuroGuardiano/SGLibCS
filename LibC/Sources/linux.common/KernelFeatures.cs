@@ -30,26 +30,26 @@ public static unsafe class KernelFeatures
     private const uint InvalidFlags = uint.MaxValue;
 
     private static readonly Lazy<string> _sRelease = new(ReadRelease);
-    private static readonly Lazy<bool> _sPidfd = new(() => Probe(() => LibC.pidfd_open(1, InvalidFlags)));
+    private static readonly Lazy<bool> _sPidfd = new(() => ProbeFd(() => LibC.pidfd_open(1, InvalidFlags)));
     private static readonly Lazy<bool> _sPidfdSendSignal = new(() => Probe(() => LibC.pidfd_send_signal(-1, 0, null, InvalidFlags)));
-    private static readonly Lazy<bool> _sPidfdGetfd = new(() => Probe(() => LibC.pidfd_getfd(-1, -1, InvalidFlags)));
+    private static readonly Lazy<bool> _sPidfdGetfd = new(() => ProbeFd(() => LibC.pidfd_getfd(-1, -1, InvalidFlags)));
     private static readonly Lazy<bool> _sCloseRange = new(() => Probe(() => LibC.close_range(1, 0, 0)));
-    private static readonly Lazy<bool> _sOpenat2 = new(() => Probe(() => LibC.openat2(LibC.AT_FDCWD, null, null, 0)));
+    private static readonly Lazy<bool> _sOpenat2 = new(() => ProbeFd(() => LibC.openat2(LibC.AT_FDCWD, null, null, 0)));
     private static readonly Lazy<bool> _sFaccessat2 = new(() => Probe(() => LibC.faccessat2(-1, null, 0, -1)));
     private static readonly Lazy<bool> _sFchmodat2 = new(() => Probe(() => LibC.fchmodat2(-1, null, 0, InvalidFlags)));
     private static readonly Lazy<bool> _sEpollPwait2 = new(() => Probe(() => LibC.epoll_pwait2(-1, null, 0, null, null)));
     private static readonly Lazy<bool> _sIoUring = new(ProbeIoUring);
     private static readonly Lazy<ushort[]> _sIoUringOps = new(ReadIoUringOps);
-    private static readonly Lazy<bool> _sMountApi = new(() => Probe(() => LibC.open_tree(-1, null, InvalidFlags)));
+    private static readonly Lazy<bool> _sMountApi = new(() => ProbeFd(() => LibC.open_tree(-1, null, InvalidFlags)));
     private static readonly Lazy<bool> _sMountSetattr = new(() => Probe(() => LibC.mount_setattr(-1, null, InvalidFlags, null, 0)));
-    private static readonly Lazy<bool> _sOpenTreeAttr = new(() => Probe(() => LibC.open_tree_attr(-1, null, InvalidFlags, null, 0)));
+    private static readonly Lazy<bool> _sOpenTreeAttr = new(() => ProbeFd(() => LibC.open_tree_attr(-1, null, InvalidFlags, null, 0)));
     private static readonly Lazy<bool> _sStatmount = new(() => Probe(() => LibC.statmount(null, null, 0, InvalidFlags)));
     private static readonly Lazy<int> _sLandlockAbi = new(ReadLandlockAbi);
     private static readonly Lazy<bool> _sFutexWaitv = new(() => Probe(() => LibC.futex_waitv(null, 0, InvalidFlags, null, 0)));
     private static readonly Lazy<bool> _sFutex2 = new(() => Probe(() => LibC.futex_wake(null, 0, 0, InvalidFlags)));
     private static readonly Lazy<bool> _sProcessMadvise = new(() => Probe(() => (int)LibC.process_madvise(-1, null, 0, 0, InvalidFlags)));
     private static readonly Lazy<bool> _sProcessMrelease = new(() => Probe(() => LibC.process_mrelease(-1, InvalidFlags)));
-    private static readonly Lazy<bool> _sMemfdSecret = new(() => Probe(() => LibC.memfd_secret(InvalidFlags)));
+    private static readonly Lazy<bool> _sMemfdSecret = new(() => ProbeFd(() => LibC.memfd_secret(InvalidFlags)));
     private static readonly Lazy<bool> _sMseal = new(() => Probe(() => LibC.mseal(null, 0, InvalidFlags)));
     private static readonly Lazy<bool> _sCachestat = new(() => Probe(() => LibC.cachestat(uint.MaxValue, null, null, InvalidFlags)));
     private static readonly Lazy<bool> _sXattrat = new(() => Probe(() => LibC.removexattrat(-1, null, InvalidFlags, null)));
@@ -132,10 +132,23 @@ public static unsafe class KernelFeatures
 
     private static bool Probe(Func<int> call)
     {
-        // The probes use arguments the kernel rejects: a success means it accepted them anyway (an fd).
+        // The probes use arguments the kernel rejects: a success means it accepted them anyway.
         var rv = call();
         if (rv >= 0)
         {
+            return true;
+        }
+
+        var errno = LibC.errno;
+        return errno != LibC.ENOSYS && errno != LibC.EPERM;
+    }
+
+    private static bool ProbeFd(Func<int> call)
+    {
+        var rv = call();
+        if (rv >= 0)
+        {
+            _ = LibC.close(rv);
             return true;
         }
 
@@ -192,9 +205,9 @@ public static unsafe class KernelFeatures
         try
         {
             const int MaxOps = 256;
-            var size = sizeof(io_uring_probe) + MaxOps * sizeof(io_uring_probe_op);
-            var buffer = stackalloc byte[size];
-            for (var i = 0; i < size; i++)
+            var uintCount = (sizeof(io_uring_probe) + MaxOps * sizeof(io_uring_probe_op) + sizeof(uint) - 1) / sizeof(uint);
+            var buffer = stackalloc uint[uintCount];
+            for (var i = 0; i < uintCount; i++)
             {
                 buffer[i] = 0;
             }

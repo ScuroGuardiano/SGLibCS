@@ -11,14 +11,14 @@ public unsafe struct msghdr
     private ssize_t _msg_iovlen;
     public int msg_iovlen { get => _msg_iovlen.ToInt32(); set => _msg_iovlen = value; }
     public void* msg_control { get; set; }
-    private size_t _msg_controllen;
+    internal size_t _msg_controllen;
     public socklen_t msg_controllen { get => _msg_controllen.ToUInt32(); set => _msg_controllen = (uint)value; }
     public int msg_flags { get; set; }
 }
 
 public struct cmsghdr
 {
-    private size_t _cmsg_len;
+    internal size_t _cmsg_len;
     public socklen_t cmsg_len { get => _cmsg_len.ToUInt32(); set => _cmsg_len = (uint)value; }
     public int cmsg_level { get; set; }
     public int cmsg_type { get; set; }
@@ -423,20 +423,43 @@ public static unsafe partial class LibC
 
     public static unsafe cmsghdr* CMSG_NXTHDR(msghdr* mhdr, cmsghdr* cmsg)
     {
-        if (cmsg->cmsg_len < SizeOf.cmsghdr ||
-            __CMSG_LEN(cmsg) + SizeOf.cmsghdr >= __MHDR_END(mhdr) - (byte*)(cmsg))
+        size_t cmsgLen = cmsg->_cmsg_len;
+        if (cmsgLen < (size_t)SizeOf.cmsghdr)
         {
             return null;
         }
-        else
+
+        byte* controlStart = (byte*)mhdr->msg_control;
+        size_t controlLen = mhdr->_msg_controllen;
+        byte* cmsgPtr = (byte*)cmsg;
+
+        if ((ulong)cmsgPtr < (ulong)controlStart)
         {
-            return (cmsghdr*)__CMSG_NEXT(cmsg);
+            return null;
         }
+
+        size_t offset = (size_t)((ulong)cmsgPtr - (ulong)controlStart);
+        if (offset > controlLen)
+        {
+            return null;
+        }
+
+        size_t remaining = controlLen - offset;
+        size_t alignMask = (size_t)(SizeOf.size_t - 1);
+        size_t padding = ((size_t)SizeOf.size_t - (cmsgLen & alignMask)) & alignMask;
+        size_t sizeNeeded = (size_t)SizeOf.cmsghdr + padding;
+
+        if (remaining < sizeNeeded || remaining - sizeNeeded < cmsgLen)
+        {
+            return null;
+        }
+
+        return (cmsghdr*)(cmsgPtr + (ulong)(cmsgLen + padding));
     }
 
     public static unsafe cmsghdr* CMSG_FIRSTHDR(msghdr* mhdr)
     {
-        if (mhdr->msg_controllen >= SizeOf.cmsghdr)
+        if (mhdr->_msg_controllen >= (size_t)SizeOf.cmsghdr)
         {
             return (cmsghdr*)mhdr->msg_control;
         }
@@ -448,7 +471,7 @@ public static unsafe partial class LibC
 
     public static int CMSG_LEN(int len)
     {
-        return CMSG_ALIGN(SizeOf.cmsghdr + len);
+        return CMSG_ALIGN(SizeOf.cmsghdr) + len;
     }
 
     public static int CMSG_ALIGN(int len)
@@ -459,20 +482,5 @@ public static unsafe partial class LibC
     public static int CMSG_SPACE(int len)
     {
         return CMSG_ALIGN(len) + CMSG_ALIGN(SizeOf.cmsghdr);
-    }
-
-    private static unsafe byte* __CMSG_NEXT(cmsghdr* cmsg)
-    {
-        return (byte*)cmsg + __CMSG_LEN(cmsg);
-    }
-
-    private static unsafe byte* __MHDR_END(msghdr* mhdr)
-    {
-        return (byte*)mhdr->msg_control + mhdr->msg_controllen;
-    }
-
-    private static unsafe int __CMSG_LEN(cmsghdr* cmsg)
-    {
-        return CMSG_ALIGN((int)cmsg->cmsg_len);
     }
 }
