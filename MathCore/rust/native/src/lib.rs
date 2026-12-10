@@ -263,17 +263,28 @@ fn guarded(out: *mut *mut c_char, aux: *mut u32, f: impl FnOnce() -> Reply) -> i
     let (status, c_ptr, aux_value) = match outcome {
         Ok(res) => res,
         Err(payload) => {
-            let c_ptr = if out.is_null() {
-                ptr::null_mut()
-            } else {
-                panic::catch_unwind(AssertUnwindSafe(|| {
-                    let message = take_last_panic()
-                        .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_owned()))
-                        .or_else(|| payload.downcast_ref::<String>().cloned())
-                        .unwrap_or_else(|| "unknown panic".to_owned());
-                    into_c_string(message.into_bytes())
-                }))
-                .unwrap_or(ptr::null_mut())
+            // Move `payload` into `catch_unwind` so both message extraction and dropping
+            // `Box<dyn Any + Send>` are guarded against unwinding across `extern "C"`.
+            let c_ptr = match panic::catch_unwind(AssertUnwindSafe(move || {
+                let message = if out.is_null() {
+                    None
+                } else {
+                    Some(
+                        take_last_panic()
+                            .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_owned()))
+                            .or_else(|| payload.downcast_ref::<String>().cloned())
+                            .unwrap_or_else(|| "unknown panic".to_owned()),
+                    )
+                };
+                drop(payload);
+                message.map_or(ptr::null_mut(), |m| into_c_string(m.into_bytes()))
+            })) {
+                Ok(ptr) => ptr,
+                Err(err) => {
+                    // Never drop an arbitrary panic payload outside `catch_unwind`.
+                    std::mem::forget(err);
+                    ptr::null_mut()
+                }
             };
             clear_last_panic();
             (Status::Panic, c_ptr, 0)
@@ -296,20 +307,28 @@ fn bad_handle() -> Reply {
     (Status::InvalidHandle, b"null converter handle".to_vec(), 0)
 }
 
-/// Converts a raw `(ptr, len)` pair into a Rust slice, rejecting `(null, len > 0)` with
-/// [`Status::InvalidArgument`].
+/// Converts a raw `(ptr, len)` pair into a Rust slice, rejecting `(null, len > 0)`, misaligned
+/// pointers, and lengths exceeding `isize::MAX` bytes with [`Status::InvalidArgument`].
 ///
 /// # Safety
-/// If `len > 0` and `ptr` is non-null, `ptr..ptr+len` must be readable and properly aligned.
+/// If `len > 0` and `ptr` is non-null, `ptr..ptr+len` must be readable.
 unsafe fn slice<'a, T>(ptr: *const T, len: usize) -> Result<&'a [T], Reply> {
     if len == 0 {
-        Ok(&[])
-    } else if ptr.is_null() {
-        Err(invalid("null pointer with non-zero length"))
-    } else {
-        // SAFETY: guaranteed by the caller.
-        Ok(unsafe { std::slice::from_raw_parts(ptr, len) })
+        return Ok(&[]);
     }
+    if ptr.is_null() {
+        return Err(invalid("null pointer with non-zero length"));
+    }
+    if !ptr.is_aligned() {
+        return Err(invalid("misaligned pointer"));
+    }
+    let size = std::mem::size_of::<T>();
+    if size > 0 && len > (isize::MAX as usize) / size {
+        return Err(invalid("length exceeds maximum slice size"));
+    }
+    // SAFETY: `ptr` is non-null and aligned, `len * size_of::<T>() <= isize::MAX`,
+    // and readability of `ptr..ptr+len` is guaranteed by the caller.
+    Ok(unsafe { std::slice::from_raw_parts(ptr, len) })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -704,18 +723,26 @@ mod tests {
     #[test]
     fn panic_under_exclusive_lock_resets_global_state() {
         let h = Handle::new("{}", DEFAULT_MAX_STACK);
+        let conv = unsafe { &*h.0 };
         assert!(
             h.convert(EQ, FLAG_BLOCK | FLAG_GLOBAL_STATE)
                 .1
                 .contains("(1)")
         );
+        assert_eq!(
+            h.convert(r"\gdef\tmp{xxxxxxxxxx}", FLAG_GLOBAL_STATE).0,
+            0
+        );
+        assert!(conv.read().global_max_macro_len > 0);
         assert_eq!(h.test_panic(true).0, Status::Panic as i32);
-        // Poisoned lock is recovered and the possibly inconsistent global state reset.
+        // Poisoned lock is recovered and the possibly inconsistent global state (including tracked
+        // macro size) is reset.
         assert!(
             h.convert(EQ, FLAG_BLOCK | FLAG_GLOBAL_STATE)
                 .1
                 .contains("(1)")
         );
+        assert_eq!(conv.read().global_max_macro_len, 0);
         assert!(
             h.convert(EQ, FLAG_BLOCK | FLAG_GLOBAL_STATE)
                 .1
@@ -904,6 +931,58 @@ mod tests {
         let st = unsafe { mcn_convert_all(h.0, ptr::null(), 10, &mut result) };
         assert_eq!(st, Status::InvalidArgument as i32);
         assert!(take(result).unwrap().contains("null pointer"));
+    }
+
+    #[test]
+    fn oversized_length_and_misaligned_pointer_return_invalid_argument() {
+        let mut h = ptr::null_mut();
+        let mut message = ptr::null_mut();
+        let cfg = b"{}";
+        let st = unsafe {
+            mcn_converter_new(
+                cfg.as_ptr(),
+                usize::MAX,
+                DEFAULT_MAX_STACK,
+                &mut h,
+                &mut message,
+            )
+        };
+        assert_eq!(st, Status::InvalidArgument as i32);
+        assert!(h.is_null());
+        assert!(take(message).unwrap().contains("maximum slice size"));
+
+        let h = Handle::new("{}", DEFAULT_MAX_STACK);
+        let mut result = ptr::null_mut();
+        let valid_u16 = [u16::from(b'x')];
+
+        // Oversized UTF-16 length (exceeds isize::MAX bytes).
+        for bad_len in [usize::MAX, (isize::MAX as usize / 2) + 1] {
+            let st = unsafe {
+                mcn_convert(
+                    h.0,
+                    valid_u16.as_ptr(),
+                    bad_len,
+                    0,
+                    &mut result,
+                    ptr::null_mut(),
+                )
+            };
+            assert_eq!(st, Status::InvalidArgument as i32);
+            assert!(take(result).unwrap().contains("maximum slice size"));
+        }
+
+        // Oversized JSON batch length.
+        let st = unsafe { mcn_convert_all(h.0, cfg.as_ptr(), usize::MAX, &mut result) };
+        assert_eq!(st, Status::InvalidArgument as i32);
+        assert!(take(result).unwrap().contains("maximum slice size"));
+
+        // Misaligned *const u16 pointer (offset by 1 byte from a 2-byte aligned buffer).
+        let aligned = [0u16; 2];
+        let unaligned = unsafe { aligned.as_ptr().cast::<u8>().add(1).cast::<u16>() };
+        assert!(!unaligned.is_aligned());
+        let st = unsafe { mcn_convert(h.0, unaligned, 1, 0, &mut result, ptr::null_mut()) };
+        assert_eq!(st, Status::InvalidArgument as i32);
+        assert!(take(result).unwrap().contains("misaligned"));
     }
 
     #[test]

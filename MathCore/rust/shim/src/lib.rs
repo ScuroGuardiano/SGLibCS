@@ -310,16 +310,87 @@ pub fn may_define_macros(input: &[u8]) -> bool {
 /// emitted by `math-core` 0.9.0 for `Node::UnknownCommand`. Upstream emits `cmd_name` verbatim
 /// (so e.g. `\<` with `ignoreUnknownCommands` produces invalid XML `<mtext>\<</mtext>`).
 ///
-/// Only runs when `warnings.has_unknown_commands()` is set, and returns `mathml` unchanged without
-/// allocating when no unknown command name contains HTML-special characters.
+/// Only runs when `warnings.has_unknown_commands()` is set, returns `mathml` unchanged without
+/// allocating when nothing needs escaping, and is idempotent if upstream already escapes entities.
 fn sanitize_unknown_command_mathml(mathml: String, warnings: &Warnings) -> String {
-    const OPEN: &str = "<merror class=\"";
-    const MID: &str = "\"><mtext>\\";
-    const CLOSE: &str = "</mtext></merror>";
-
     if !warnings.has_unknown_commands() {
         return mathml;
     }
+    sanitize_unknown_command_mathml_inner(mathml)
+}
+
+const PRESERVED_HTML_ENTITIES: [&str; 6] = ["&lt;", "&gt;", "&amp;", "&quot;", "&#39;", "&#x27;"];
+
+fn preserved_entity_at(s: &str) -> Option<&'static str> {
+    PRESERVED_HTML_ENTITIES
+        .iter()
+        .copied()
+        .find(|entity| s.starts_with(entity))
+}
+
+fn unknown_cmd_needs_escaping(cmd: &str) -> bool {
+    let bytes = cmd.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'<' | b'>' | b'"' | b'\'' => return true,
+            b'&' => {
+                if let Some(entity) = preserved_entity_at(&cmd[i..]) {
+                    i += entity.len();
+                    continue;
+                }
+                return true;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+fn push_escaped_unknown_cmd(buf: &mut String, cmd: &str) {
+    let mut i = 0;
+    while i < cmd.len() {
+        let rest = &cmd[i..];
+        let ch = rest.chars().next().expect("i < cmd.len()");
+        match ch {
+            '<' => {
+                buf.push_str("&lt;");
+                i += 1;
+            }
+            '>' => {
+                buf.push_str("&gt;");
+                i += 1;
+            }
+            '"' => {
+                buf.push_str("&quot;");
+                i += 1;
+            }
+            '\'' => {
+                buf.push_str("&#39;");
+                i += 1;
+            }
+            '&' => {
+                if let Some(entity) = preserved_entity_at(rest) {
+                    buf.push_str(entity);
+                    i += entity.len();
+                } else {
+                    buf.push_str("&amp;");
+                    i += 1;
+                }
+            }
+            _ => {
+                buf.push(ch);
+                i += ch.len_utf8();
+            }
+        }
+    }
+}
+
+fn sanitize_unknown_command_mathml_inner(mathml: String) -> String {
+    const OPEN: &str = "<merror class=\"";
+    const MID: &str = "\"><mtext>\\";
+    const CLOSE: &str = "</mtext></merror>";
 
     let mut out: Option<String> = None;
     let mut cursor = 0;
@@ -331,6 +402,15 @@ fn sanitize_unknown_command_mathml(mathml: String, warnings: &Warnings) -> Strin
         let Some(rel_mid) = mathml[attr_start..].find(MID) else {
             break;
         };
+        let class_attr = &mathml[attr_start..attr_start + rel_mid];
+        // Ensure `MID` closed the very same `class="..."` attribute rather than spanning tags.
+        if class_attr
+            .bytes()
+            .any(|b| matches!(b, b'"' | b'<' | b'>'))
+        {
+            cursor = attr_start;
+            continue;
+        }
         let cmd_start = attr_start + rel_mid + MID.len();
         let Some(rel_close) = mathml[cmd_start..].find(CLOSE) else {
             break;
@@ -338,22 +418,10 @@ fn sanitize_unknown_command_mathml(mathml: String, warnings: &Warnings) -> Strin
         let cmd_end = cmd_start + rel_close;
         let cmd = &mathml[cmd_start..cmd_end];
 
-        if cmd
-            .bytes()
-            .any(|b| matches!(b, b'<' | b'>' | b'&' | b'"' | b'\''))
-        {
+        if unknown_cmd_needs_escaping(cmd) {
             let buf = out.get_or_insert_with(|| String::with_capacity(mathml.len() + 8));
             buf.push_str(&mathml[copied_up_to..cmd_start]);
-            for ch in cmd.chars() {
-                match ch {
-                    '<' => buf.push_str("&lt;"),
-                    '>' => buf.push_str("&gt;"),
-                    '&' => buf.push_str("&amp;"),
-                    '"' => buf.push_str("&quot;"),
-                    '\'' => buf.push_str("&#39;"),
-                    _ => buf.push(ch),
-                }
-            }
+            push_escaped_unknown_cmd(buf, cmd);
             copied_up_to = cmd_end;
         }
         cursor = cmd_end + CLOSE.len();
@@ -684,6 +752,14 @@ mod tests {
         );
         assert!(!mathml.contains(r"<mtext>\<</mtext>"), "{mathml}");
 
+        // Empty unknownCommandCssClass also escapes \<.
+        let empty_cls = conv(r#"{"ignoreUnknownCommands":true,"unknownCommandCssClass":""}"#);
+        let empty_out = ok(convert_local(&empty_cls, br"\<", 0));
+        assert_eq!(
+            empty_out,
+            r#"<math><merror class=""><mtext>\&lt;</mtext></merror></math>"#
+        );
+
         // Same sanitization applies in convert_all.
         let batch = ok(convert_all(&c, br#"[{"latex":"\\<"}]"#));
         let v: serde_json::Value = serde_json::from_str(&batch).unwrap();
@@ -692,6 +768,39 @@ mod tests {
             batch_mathml
                 .contains(r#"<merror class="math-core-unknown-cmd"><mtext>\&lt;</mtext></merror>"#),
             "{batch_mathml}"
+        );
+    }
+
+    #[test]
+    fn sanitize_unknown_command_is_idempotent_and_handles_all_special_chars_and_preceding_merror() {
+        // Already-escaped entities are preserved (idempotent if upstream ever escapes them).
+        for escaped in [
+            r#"<math><merror class="math-core-unknown-cmd"><mtext>\&lt;</mtext></merror></math>"#,
+            r#"<math><merror class="math-core-unknown-cmd"><mtext>\&gt;</mtext></merror></math>"#,
+            r#"<math><merror class="math-core-unknown-cmd"><mtext>\&amp;</mtext></merror></math>"#,
+            r#"<math><merror class="math-core-unknown-cmd"><mtext>\&quot;</mtext></merror></math>"#,
+            r#"<math><merror class="math-core-unknown-cmd"><mtext>\&#39;</mtext></merror></math>"#,
+            r#"<math><merror class="math-core-unknown-cmd"><mtext>\&#x27;</mtext></merror></math>"#,
+        ] {
+            assert_eq!(
+                sanitize_unknown_command_mathml_inner(escaped.to_owned()),
+                escaped
+            );
+        }
+
+        // Raw <, >, &, ", ' are all escaped, and running a second time is a no-op.
+        let raw = r#"<math><merror class="c"><mtext>\<</mtext></merror><merror class="c"><mtext>\></mtext></merror><merror class="c"><mtext>\&</mtext></merror><merror class="c"><mtext>\"</mtext></merror><merror class="c"><mtext>\'</mtext></merror></math>"#;
+        let expected = r#"<math><merror class="c"><mtext>\&lt;</mtext></merror><merror class="c"><mtext>\&gt;</mtext></merror><merror class="c"><mtext>\&amp;</mtext></merror><merror class="c"><mtext>\&quot;</mtext></merror><merror class="c"><mtext>\&#39;</mtext></merror></math>"#;
+        let once = sanitize_unknown_command_mathml_inner(raw.to_owned());
+        assert_eq!(once, expected);
+        assert_eq!(sanitize_unknown_command_mathml_inner(once), expected);
+
+        // A non-unknown-command <merror class="other"> preceding a real unknown command must not
+        // cause cross-tag attribute scanning or corrupt the earlier element.
+        let with_other = r#"<math><merror class="other"><mi>x</mi></merror><merror class="math-core-unknown-cmd"><mtext>\<</mtext></merror></math>"#;
+        assert_eq!(
+            sanitize_unknown_command_mathml_inner(with_other.to_owned()),
+            r#"<math><merror class="other"><mi>x</mi></merror><merror class="math-core-unknown-cmd"><mtext>\&lt;</mtext></merror></math>"#
         );
     }
 
