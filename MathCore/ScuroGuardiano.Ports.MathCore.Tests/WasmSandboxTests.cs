@@ -174,4 +174,79 @@ public sealed class WasmSandboxTests
             Assert.Equal($"<math><msub><mi>a</mi><mn>{i}</mn></msub></math>", results[i]);
         }
     }
+
+    [Fact]
+    public void Consecutive_large_conversions_do_not_exhaust_memory_from_retained_payload()
+    {
+        // Measure the exact linear memory a single 512 KiB conversion (~5 MiB MathML) needs, then
+        // verify repeated conversions succeed within that same ceiling without needing extra growth.
+        var input = new string('x', 512 * 1024);
+        long singleCallBytes;
+        using (var probe = new LatexToMathML())
+        {
+            _ = probe.Convert(input);
+            singleCallBytes = probe.MemoryByteLength;
+        }
+
+        using var converter = new LatexToMathML(limits: new() { MaxMemoryBytes = singleCallBytes });
+        for (var i = 0; i < 6; i++)
+        {
+            var result = converter.Convert(input);
+            Assert.StartsWith("<math><mi>x</mi>", result.MathML, StringComparison.Ordinal);
+            Assert.EndsWith("</math>", result.MathML, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(singleCallBytes, converter.MemoryByteLength);
+    }
+
+    [Fact]
+    public void Short_timeout_never_leaks_raw_trap_exception()
+    {
+        // Repeatedly construct and call converters under a very short timeout; any timeout must
+        // surface as MathCoreEngineException(Timeout), never as a raw Wasmtime.TrapException.
+        var limits = new SandboxLimits { Timeout = TimeSpan.FromMilliseconds(10) };
+        for (var i = 0; i < 5; i++)
+        {
+            try
+            {
+                using var converter = new LatexToMathML(limits: limits);
+                Assert.Equal("<math><mi>x</mi></math>", converter.Convert("x").MathML);
+
+                var ex = Assert.Throws<MathCoreEngineException>(() => converter.InvokeTestHook("__mc_test_spin"));
+                Assert.Equal(EngineFailure.Timeout, ex.Reason);
+            }
+            catch (MathCoreEngineException ex) when (ex.Reason == EngineFailure.Timeout)
+            {
+                // Acceptable if the 10 ms deadline elapsed during module instantiation or init.
+            }
+        }
+    }
+
+    [Fact]
+    public void Payload_bounds_validation_rejects_overflow_and_out_of_bounds()
+    {
+        const long memorySize = 4L * 1024 * 1024;
+
+        Assert.Equal(0, Wasm.Interop.WasmSandbox.ValidatePayloadBounds(0, 0, memorySize));
+        Assert.Equal(0, Wasm.Interop.WasmSandbox.ValidatePayloadBounds(uint.MaxValue, 0, memorySize));
+        Assert.Equal(128, Wasm.Interop.WasmSandbox.ValidatePayloadBounds(1024, 128, memorySize));
+
+        // Valid in-bounds payload with length >= 2 GiB (e.g. under SandboxLimits.None) is OOM.
+        var oom = Assert.Throws<MathCoreEngineException>(
+            () => Wasm.Interop.WasmSandbox.ValidatePayloadBounds(0, (uint)int.MaxValue + 1u, 4L * 1024 * 1024 * 1024));
+        Assert.Equal(EngineFailure.OutOfMemory, oom.Reason);
+
+        // Corrupted out-of-bounds descriptor with length >= 2 GiB must Trap (poisoning the sandbox).
+        var corruptedLarge = Assert.Throws<MathCoreEngineException>(
+            () => Wasm.Interop.WasmSandbox.ValidatePayloadBounds(0, (uint)int.MaxValue + 1u, memorySize));
+        Assert.Equal(EngineFailure.Trap, corruptedLarge.Reason);
+
+        var oob = Assert.Throws<MathCoreEngineException>(
+            () => Wasm.Interop.WasmSandbox.ValidatePayloadBounds((uint)memorySize - 4u, 8u, memorySize));
+        Assert.Equal(EngineFailure.Trap, oob.Reason);
+
+        var wrap = Assert.Throws<MathCoreEngineException>(
+            () => Wasm.Interop.WasmSandbox.ValidatePayloadBounds(uint.MaxValue - 2u, 16u, memorySize));
+        Assert.Equal(EngineFailure.Trap, wrap.Reason);
+    }
 }

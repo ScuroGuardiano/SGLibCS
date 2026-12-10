@@ -33,6 +33,10 @@ public sealed class LatexToMathML : ILatexToMathML
     /// <param name="options">Configuration; <see langword="null"/> for <see cref="MathCoreOptions.Default"/>.</param>
     /// <param name="limits">Sandbox limits; <see langword="null"/> for <see cref="SandboxLimits.Default"/>.</param>
     /// <exception cref="MacroDefinitionException">A macro in <see cref="MathCoreOptions.Macros"/> is invalid.</exception>
+    /// <exception cref="MathCoreEngineException">
+    /// The Wasmtime runtime could not be loaded (<see cref="EngineFailure.Unavailable"/>) or the sandbox
+    /// failed to initialize under <paramref name="limits"/>.
+    /// </exception>
     public LatexToMathML(MathCoreOptions? options = null, SandboxLimits? limits = null)
     {
         Options = options ?? MathCoreOptions.Default;
@@ -68,6 +72,18 @@ public sealed class LatexToMathML : ILatexToMathML
     /// <summary>The resource limits of this converter's sandbox.</summary>
     public SandboxLimits Limits { get; }
 
+    /// <summary>Current size of the sandbox's WebAssembly linear memory in bytes, or 0 if not instantiated.</summary>
+    internal long MemoryByteLength
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _sandbox?.MemoryByteLength ?? 0;
+            }
+        }
+    }
+
     /// <inheritdoc/>
     /// <exception cref="MathCoreEngineException">The sandbox hit a limit or trapped.</exception>
     public ConversionResult Convert(string latex, MathDisplay display = MathDisplay.Inline) =>
@@ -90,6 +106,7 @@ public sealed class LatexToMathML : ILatexToMathML
     public IReadOnlyList<ConversionOutcome> ConvertAll(IEnumerable<LatexSnippet> snippets)
     {
         ArgumentNullException.ThrowIfNull(snippets);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
         var json = JsonContract.SerializeSnippets(snippets, out var count);
         if (count == 0)
         {
@@ -132,7 +149,7 @@ public sealed class LatexToMathML : ILatexToMathML
                 return;
             }
 
-            _disposed = true;
+            Volatile.Write(ref _disposed, true);
             _sandbox?.Dispose();
             _sandbox = null;
             if (_usesTicker)
@@ -152,6 +169,7 @@ public sealed class LatexToMathML : ILatexToMathML
     private ConversionOutcome ConvertCore(string latex, MathDisplay display, bool globalState)
     {
         ArgumentNullException.ThrowIfNull(latex);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
         var flags = ConversionHelpers.Flags(display, globalState);
         return Run<ConversionOutcome>(sandbox => sandbox.Convert(_handle, latex, flags) switch
         {
