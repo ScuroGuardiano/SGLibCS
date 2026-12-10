@@ -31,6 +31,15 @@ fi
 [[ $version =~ ^([0-9]+)\.([0-9]+)$ ]] || { echo "version must look like 7.3" >&2; exit 1; }
 major=${BASH_REMATCH[1]}; minor=${BASH_REMATCH[2]}
 
+case $out in
+  ""|.|..|/) echo "refusing to overwrite protected path: '$out'" >&2; exit 1 ;;
+esac
+resolved_out=$(realpath -m -- "$out")
+case $resolved_out in
+  /|/bin|/boot|/dev|/etc|/home|/lib|/lib64|/opt|/proc|/root|/run|/sbin|/sys|/tmp|/usr|/var|"$HOME"|"$PWD")
+    echo "refusing to overwrite protected path: '$resolved_out'" >&2; exit 1 ;;
+esac
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 

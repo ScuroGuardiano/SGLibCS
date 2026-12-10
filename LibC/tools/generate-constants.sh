@@ -18,7 +18,7 @@
 #   NAME              a constant
 #   NAME=EXPR         a constant named NAME with the value of the C expression EXPR
 #   PREFIX*           every object-like macro and enumerator in the group's headers starting with PREFIX
-#   !NAME             leaves a name out of the group (non-integer macros, kernel internals)
+#   !NAME, !PREFIX*   removes matching names from earlier wildcard expansions in the group
 # Names already defined in Sources/ (outside the generated files) are skipped: those are hand-written.
 set -euo pipefail
 export LC_ALL=C # stable sort order: the output is committed
@@ -96,19 +96,26 @@ flush_group() {
   done | sort -u > "$enums"
   : > "$work/names"; : > "$work/explicit"
   while read -r type file pattern; do
-    if [[ $pattern == *'*' ]]; then
-      grep -h "^${pattern%\*}" "$macros" "$enums" | awk -v t="$type" -v f="$file" '{print t, $1, $1, f}' >> "$work/names" || true
+    if [[ $type == '!' ]]; then
+      if [[ $pattern == *'*' ]]; then
+        local prefix=${pattern%\*}
+        awk -v p="$prefix" '$5 != "w" || substr($2, 1, length(p)) != p' "$work/names" > "$work/names.tmp"
+      else
+        awk -v n="$pattern" '$5 != "w" || $2 != n' "$work/names" > "$work/names.tmp"
+      fi
+      mv "$work/names.tmp" "$work/names"
+    elif [[ $pattern == *'*' ]]; then
+      grep -h "^${pattern%\*}" "$macros" "$enums" | awk -v t="$type" -v f="$file" '{print t, $1, $1, f, "w"}' >> "$work/names" || true
     elif [[ $pattern == *=* ]]; then
-      echo "$type ${pattern%%=*} ${pattern#*=} $file" >> "$work/explicit"
+      echo "$type ${pattern%%=*} ${pattern#*=} $file e" >> "$work/explicit"
     else
-      echo "$type $pattern $pattern $file" >> "$work/names"
+      echo "$type $pattern $pattern $file e" >> "$work/names"
     fi
   done < "$work/patterns"
-  # drop hand-written names, exclusions (except for NAME=EXPR, which also wins over a pattern) and
-  # duplicates (first type wins)
-  awk -v x="$work/explicit" -v d="$work/defined" 'FILENAME == d {def[$1] = 1; next} FILENAME != x && FILENAME != ARGV[ARGC - 1] {skip[$1] = 1; next}
-    !($2 in def) && !seen[$2]++ && (FILENAME == x || !($2 in skip))' \
-    "$work/defined" "$work/excluded" "$work/explicit" "$work/names" > "$work/typed"
+  # drop hand-written names and duplicates (NAME=EXPR wins over patterns; first type wins)
+  awk -v d="$work/defined" 'FILENAME == d {def[$1] = 1; next}
+    !($2 in def) && !seen[$2]++ {print $1, $2, $3, $4}' \
+    "$work/defined" "$work/explicit" "$work/names" > "$work/typed"
   [[ -s $work/typed ]] || return 0
   awk '{print $2, $3}' "$work/typed" > "$work/list"
   for a in "${archs[@]}"; do evaluate "$a" "$work/headers" "$work/list" | sort > "$work/val-$a"; done
@@ -140,12 +147,12 @@ while read -r line; do
   case ${words[0]} in
     @headers)
       flush_group; group=$((group + 1)); file=
-      : > "$work/patterns"; : > "$work/excluded"
+      : > "$work/patterns"
       { echo '#include <linux/types.h>'; echo '#include <linux/const.h>'; for h in "${words[@]:1}"; do echo "#include <$h>"; done; } > "$work/headers" ;;
     @type) type=${words[1]} ;;
     @file) file=${words[1]} ;;
     *) for w in "${words[@]}"; do
-         if [[ $w == '!'* ]]; then echo "${w#!}" >> "$work/excluded"; continue; fi
+         if [[ $w == '!'* ]]; then echo "! - ${w#!}" >> "$work/patterns"; continue; fi
          [[ -n $file ]] || { echo "constants.spec: no @file for $w" >&2; exit 1; }
          echo "$type $file $w" >> "$work/patterns"
        done ;;
@@ -170,7 +177,7 @@ write() { # <file> <body>
 # Generated files that are no longer produced go away.
 find "$sources/linux.common" "$sources/linux.specific" \( -name '*.g.cs' -o -name '*.g.arch-*.cs' \) -delete
 common=0 specific=0 files=0
-while read -r out; do
+while IFS= read -r out; do
   name=${out#"$work/out/"}
   mkdir -p "$(dirname "$sources/linux.common/$name")" "$(dirname "$sources/linux.specific/$name")"
   if [[ -f $out/common ]]; then
@@ -180,5 +187,5 @@ while read -r out; do
     for a in "${archs[@]}"; do write "$sources/linux.specific/$name.g.arch-$a.cs" "$out/arch-$a"; done
     specific=$((specific + $(wc -l < "$out/arch-x64"))); files=$((files + 1))
   fi
-done < <(find "$work/out" -name common -o -name 'arch-x64' | xargs -n1 dirname | sort -u)
+done < <(find "$work/out" \( -name common -o -name 'arch-x64' \) -print0 | xargs -0 -r -n1 dirname | sort -u)
 echo "common: $common, per architecture: $specific, in $files files"

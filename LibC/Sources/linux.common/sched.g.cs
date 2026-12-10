@@ -7,19 +7,19 @@ namespace ScuroGuardiano.LibC;
 public static partial class LibC
 {
     public static int CLONE_NEWTIME => 128;
-    public static int SCHED_ATTR_SIZE_VER0 => 48;
-    public static int SCHED_ATTR_SIZE_VER1 => 56;
     public static int SCHED_EXT => 7;
-    public static int SCHED_FLAG_ALL => 127;
-    public static int SCHED_FLAG_DL_OVERRUN => 4;
-    public static int SCHED_FLAG_KEEP_ALL => 24;
-    public static int SCHED_FLAG_KEEP_PARAMS => 16;
-    public static int SCHED_FLAG_KEEP_POLICY => 8;
-    public static int SCHED_FLAG_RECLAIM => 2;
-    public static int SCHED_FLAG_RESET_ON_FORK => 1;
-    public static int SCHED_FLAG_UTIL_CLAMP => 96;
-    public static int SCHED_FLAG_UTIL_CLAMP_MAX => 64;
-    public static int SCHED_FLAG_UTIL_CLAMP_MIN => 32;
     public static int SCHED_GETATTR_FLAG_DL_DYNAMIC => 1;
     public static int SCHED_NORMAL => 0;
+    public static ulong SCHED_FLAG_ALL => 127UL;
+    public static ulong SCHED_FLAG_DL_OVERRUN => 4UL;
+    public static ulong SCHED_FLAG_KEEP_ALL => 24UL;
+    public static ulong SCHED_FLAG_KEEP_PARAMS => 16UL;
+    public static ulong SCHED_FLAG_KEEP_POLICY => 8UL;
+    public static ulong SCHED_FLAG_RECLAIM => 2UL;
+    public static ulong SCHED_FLAG_RESET_ON_FORK => 1UL;
+    public static ulong SCHED_FLAG_UTIL_CLAMP => 96UL;
+    public static ulong SCHED_FLAG_UTIL_CLAMP_MAX => 64UL;
+    public static ulong SCHED_FLAG_UTIL_CLAMP_MIN => 32UL;
+    public static uint SCHED_ATTR_SIZE_VER0 => 48U;
+    public static uint SCHED_ATTR_SIZE_VER1 => 56U;
 }

@@ -14,7 +14,7 @@ public static partial class LibC
     public static uint FUTEX2_SIZE_U32 => 2U;
     public static uint FUTEX2_SIZE_U64 => 3U;
     public static uint FUTEX2_SIZE_U8 => 0U;
-    public static int FUTEX_BITSET_MATCH_ANY => unchecked((int)0xFFFFFFFF);
+    public static uint FUTEX_32 => 2U;
     public static int FUTEX_CLOCK_REALTIME => 0x100;
     public static int FUTEX_CMD_MASK => -1921;
     public static int FUTEX_CMP_REQUEUE => 4;
@@ -75,4 +75,8 @@ public static partial class LibC
     public static int FUTEX_WAKE_OP => 5;
     public static int FUTEX_WAKE_OP_PRIVATE => 133;
     public static int FUTEX_WAKE_PRIVATE => 129;
+    public static uint FUTEX_TID_MASK => 0x3FFFFFFFU;
+    public static uint FUTEX_OWNER_DIED => 0x40000000U;
+    public static uint FUTEX_WAITERS => 0x80000000U;
+    public static uint FUTEX_BITSET_MATCH_ANY => 0xFFFFFFFFU;
 }
