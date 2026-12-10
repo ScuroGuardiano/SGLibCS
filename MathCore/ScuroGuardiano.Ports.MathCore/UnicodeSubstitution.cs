@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// ====================================
+
 namespace ScuroGuardiano.Ports.MathCore;
 
 /// <summary>Whether commands such as <c>\coloneqq</c> become dedicated Unicode symbols (<c>≔</c>).</summary>

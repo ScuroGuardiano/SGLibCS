@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// ====================================
+
 using in_port_t = System.UInt16;
 using in_addr_t = System.UInt32;
 using System.Runtime.CompilerServices;

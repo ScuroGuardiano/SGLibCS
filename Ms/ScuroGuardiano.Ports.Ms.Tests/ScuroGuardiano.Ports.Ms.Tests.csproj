@@ -1,3 +1,10 @@
+<!-- ==================================== -->
+<!-- ====== AI TRANSPARENCY NOTICE ====== -->
+<!-- This file was co-authored with an AI -->
+<!-- -->
+<!-- Model: Gemini 4 Neon -->
+<!-- ==================================== -->
+
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>

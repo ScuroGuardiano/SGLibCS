@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was co-authored with an AI
+//
+// Model: Gemini 4 Neon
+// ====================================
+
 namespace ScuroGuardiano.Ports.Ms.Tests;
 
 // This file was mainly translated from JS using ChatGPT.

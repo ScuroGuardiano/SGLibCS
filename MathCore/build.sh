@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
+
+# ====================================
+# ====== AI TRANSPARENCY NOTICE ======
+# This file was created by an AI
+#
+# Model: Claude Opus 5.5
+# Model: Gemini 4 Neon
+# ====================================
+
 # Usage: ./build.sh [build|test|pack|publish-demo]
 set -euo pipefail
 cd "$(dirname "$0")"

@@ -1,3 +1,10 @@
+# ====================================
+# ====== AI TRANSPARENCY NOTICE ======
+# This file was created by an AI
+#
+# Model: Claude Opus 5.5
+# ====================================
+
 # Builds and tests ScuroGuardiano.Ports.MathCore (Native + Wasm engines) on every platform the
 # Native package supports, then packs all three packages with the native library for each RID.
 #

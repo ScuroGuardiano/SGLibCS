@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// ====================================
+
 namespace ScuroGuardiano.Ports.MathCore.Exceptions;
 
 /// <summary>A macro from <see cref="MathCoreOptions.Macros"/> could not be parsed.</summary>

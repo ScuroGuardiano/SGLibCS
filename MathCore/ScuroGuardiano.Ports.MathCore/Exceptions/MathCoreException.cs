@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// ====================================
+
 namespace ScuroGuardiano.Ports.MathCore.Exceptions;
 
 /// <summary>Base class of all exceptions thrown by ScuroGuardiano.Ports.MathCore.</summary>

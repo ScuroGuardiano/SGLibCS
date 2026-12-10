@@ -1,3 +1,11 @@
+<!-- ==================================== -->
+<!-- ====== AI TRANSPARENCY NOTICE ====== -->
+<!-- This file was created by an AI -->
+<!-- -->
+<!-- Model: Claude Opus 5.5 -->
+<!-- Model: Gemini 4 Neon -->
+<!-- ==================================== -->
+
 # ScuroGuardiano.Ports.MathCore
 
 LaTeX → [MathML Core](https://www.w3.org/TR/mathml-core/) for .NET: a port of the Rust crate

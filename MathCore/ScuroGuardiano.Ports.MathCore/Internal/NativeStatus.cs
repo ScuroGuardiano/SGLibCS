@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// ====================================
+
 namespace ScuroGuardiano.Ports.MathCore.Internal;
 
 /// <summary>Status codes of both FFI layers (<c>Status</c> in <c>rust/shim/src/lib.rs</c>).</summary>

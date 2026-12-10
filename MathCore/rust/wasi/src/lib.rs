@@ -1,3 +1,11 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// Model: Gemini 4 Neon
+// ====================================
+
 //! WebAssembly (WASI) face of [`math_core_shim`]: compiled to `wasm32-wasip1` and hosted from
 //! .NET via Wasmtime (`ScuroGuardiano.Ports.MathCore.Wasm`). Only the ABI lives here.
 //!

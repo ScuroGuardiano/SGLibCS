@@ -1,3 +1,11 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// Model: Gemini 4 Neon
+// ====================================
+
 //! Host-independent glue between [`math_core`] and the .NET wrappers.
 //!
 //! This crate holds everything both FFI layers share: the JSON configuration contract

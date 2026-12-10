@@ -1,3 +1,10 @@
+<!-- ==================================== -->
+<!-- ====== AI TRANSPARENCY NOTICE ====== -->
+<!-- This file was created by an AI -->
+<!-- -->
+<!-- Model: Gemini 4 Neon -->
+<!-- ==================================== -->
+
 <Solution>
   <Project Path="ScuroGuardiano.Ports.Ms/ScuroGuardiano.Ports.Ms.csproj" />
   <Project Path="ScuroGuardiano.Ports.Ms.Tests/ScuroGuardiano.Ports.Ms.Tests.csproj" />

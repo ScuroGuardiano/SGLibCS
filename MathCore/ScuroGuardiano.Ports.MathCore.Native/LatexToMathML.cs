@@ -1,3 +1,11 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Claude Opus 5.5
+// Model: Gemini 4 Neon
+// ====================================
+
 using System.Diagnostics.CodeAnalysis;
 using ScuroGuardiano.Ports.MathCore.Exceptions;
 using ScuroGuardiano.Ports.MathCore.Internal;

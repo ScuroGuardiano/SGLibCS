@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was created by an AI
+//
+// Model: Gemini 4 Neon
+// ====================================
+
 using System.Xml.Linq;
 
 namespace ScuroGuardiano.Ports.MathCore.Tests;

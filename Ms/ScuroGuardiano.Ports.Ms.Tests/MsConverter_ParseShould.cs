@@ -1,3 +1,10 @@
+// ====================================
+// ====== AI TRANSPARENCY NOTICE ======
+// This file was co-authored with an AI
+//
+// Model: Gemini 4 Neon
+// ====================================
+
 using System.Diagnostics;
 
 namespace ScuroGuardiano.Ports.Ms.Tests;
