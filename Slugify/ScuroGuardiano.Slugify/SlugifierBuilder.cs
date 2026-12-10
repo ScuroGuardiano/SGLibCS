@@ -68,18 +68,12 @@ namespace ScuroGuardiano.Slugify
         /// <returns></returns>
         public SlugifierBuilder WithAllowedCharacters(ReadOnlySpan<char> allowedCharacters)
         {
-            _allowedCharacters = allowedCharacters.ToString();
-            return this;
-        }
+            if (allowedCharacters.IsEmpty)
+            {
+                throw new ArgumentException("Allowed characters cannot be null or empty", nameof(allowedCharacters));
+            }
 
-        /// <summary>
-        /// Sets which characters are allowed
-        /// </summary>
-        /// <param name="allowedCharacters"></param>
-        /// <returns></returns>
-        public SlugifierBuilder WithAllowedCharacters(string allowedCharacters)
-        {
-            _allowedCharacters = allowedCharacters;
+            _allowedCharacters = allowedCharacters.ToString();
             return this;
         }
 

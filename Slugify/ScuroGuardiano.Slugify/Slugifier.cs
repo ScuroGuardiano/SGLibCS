@@ -57,6 +57,12 @@ namespace ScuroGuardiano.Slugify
         /// <returns></returns>
         public string Slugify(string input)
         {
+            // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
+            if (input is null)
+            {
+                throw new ArgumentNullException(nameof(input));
+            }
+
             var asciiString = FoldToASCII(input);
 
             if (Trim)

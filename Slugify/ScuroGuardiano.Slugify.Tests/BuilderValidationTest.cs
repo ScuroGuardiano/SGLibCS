@@ -12,9 +12,15 @@ public class BuilderValidationTest
     private readonly Slugifier _slugifier = new SlugifierBuilder().Build();
 
     [Fact]
-    public void WithAllowedCharacters_Null_ThrowsArgumentNullException()
+    public void WithAllowedCharacters_Null_ThrowsArgumentExceptionOnNull()
     {
-        Assert.Throws<ArgumentNullException>(() => new SlugifierBuilder().WithAllowedCharacters((string)null!));
+        Assert.Throws<ArgumentException>(() => new SlugifierBuilder().WithAllowedCharacters((string)null!));
+    }
+
+    [Fact]
+    public void WithAllowedCharacters_Null_ThrowsArgumentExceptionOnEmpty()
+    {
+        Assert.Throws<ArgumentException>(() => new SlugifierBuilder().WithAllowedCharacters(""));
     }
 
     // Note: If null-to-empty is preferred instead of throwing, Slugify's parameter should be
