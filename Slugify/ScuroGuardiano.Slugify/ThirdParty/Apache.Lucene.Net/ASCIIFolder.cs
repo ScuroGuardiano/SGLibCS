@@ -2,7 +2,7 @@
 
 using System;
 
-namespace ScuroGuardiano.Slugify.ThirdParty.Apache.Lucenet
+namespace ScuroGuardiano.Slugify.ThirdParty.Apache.Lucene.Net
 {
     // Derived from Apache Lucene.Net's code.
     // Modified: replaced char[]-based processing with ReadOnlySpan<char>.

@@ -3,7 +3,7 @@ namespace ScuroGuardiano.Slugify.Tests;
 public class WithoutLowercaseConversionTest
 {
     private readonly Slugifier _slugifier = new SlugifierBuilder()
-        .WithoutLowercaseConvertion()
+        .WithoutLowercaseConversion()
         .Build();
 
     [Theory]

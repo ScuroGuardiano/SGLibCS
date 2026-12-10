@@ -55,7 +55,7 @@ namespace ScuroGuardiano.Slugify
         /// Disables convertion to lowercase
         /// </summary>
         /// <returns></returns>
-        public SlugifierBuilder WithoutLowercaseConvertion()
+        public SlugifierBuilder WithoutLowercaseConversion()
         {
             _convertToLowercase = false;
             return this;

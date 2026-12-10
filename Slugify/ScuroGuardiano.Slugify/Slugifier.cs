@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Text;
-using System.Text.RegularExpressions;
-using ScuroGuardiano.Slugify.ThirdParty.Apache.Lucenet;
+using ScuroGuardiano.Slugify.ThirdParty.Apache.Lucene.Net;
 
 namespace ScuroGuardiano.Slugify
 {
@@ -29,7 +28,7 @@ namespace ScuroGuardiano.Slugify
         /// <summary>
         /// Whether to collapse consecutive replacements, eg: `---` -> `-`.
         /// </summary>
-        public bool CollapseReplacement { get; internal set; } = false;
+        public bool CollapseReplacement { get; internal set; }
 
         /// <summary>
         /// Whether trimming is enabled
