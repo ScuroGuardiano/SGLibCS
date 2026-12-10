@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net11.0</TargetFrameworks>
+    <RootNamespace>ScuroGuardiano.Ports.Ms</RootNamespace>
+    <PackageId>ScuroGuardiano.Ports.Ms</PackageId>
+    <Description>Use this package to easily convert various time duration formats to and from milliseconds or TimeSpan. Port of vercel/ms for .NET.</Description>
+    <PackageTags>ms;milliseconds;timespan;duration;parser;vercel</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' != 'netstandard2.0'">
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../LICENSE" Pack="true" PackagePath="" />
+    <None Include="../README.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+</Project>

@@ -10,12 +10,12 @@ Documentation and license for each library are in their respective directories.
 ## Ported libraries
 | name             | original       | original lang | original author  |
 | ---------------- | -------------- | ------------- | ---------------- |
-| [SGLibCS.Ms][Ms] | [ms][VercelMs] | JS/TS         | [Vercel][vercel] |
+| [ScuroGuardiano.Ports.Ms][Ms] | [ms][VercelMs] | JS/TS | [Vercel][vercel] |
 | [ScuroGuardiano.Ports.MathCore][MathCore] (`.Native`, `.Wasm`) | [math-core][MathCoreOrig] | Rust | [Hiromu Sugiura, Thomas MK][tmke8] |
 | [ScuroGuardiano.LibC][LibC] (fork) | [Tmds.LibC][TmdsLibC] | C# | [Tom Deseyn][tmds] |
 
 [vercel]: https://github.com/vercel
-[Ms]: SGLibCS.Ms/README.md
+[Ms]: Ms/README.md
 [VercelMs]: https://github.com/vercel/ms
 [MathCore]: MathCore/README.md
 [MathCoreOrig]: https://github.com/tmke8/math-core
@@ -31,4 +31,4 @@ Documentation and license for each library are in their respective directories.
 - [ScuroGuardiano.Slugify](Slugify) - library for creating slugs.
 
 ## License
-Each library has it's license file in it's respective directory.
+Each library has its license file in its respective directory.

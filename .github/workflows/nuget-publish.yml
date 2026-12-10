@@ -77,6 +77,12 @@ jobs:
               project=LibC/ScuroGuardiano.LibC/ScuroGuardiano.LibC.csproj
               artifact=packages
               ;;
+            ScuroGuardiano.Ports.Ms)
+              # Pure managed library targeting netstandard2.0 + net11.0; tested by ms.yml.
+              kind=project
+              project=Ms/ScuroGuardiano.Ports.Ms/ScuroGuardiano.Ports.Ms.csproj
+              artifact=packages
+              ;;
             # A single-project library: <Lib>) kind=project; project="<path to .csproj>"; artifact=packages ;;
             *)
               echo "::error::Releasing '$lib' is not configured in nuget-publish.yml"

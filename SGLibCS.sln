@@ -1,15 +1,15 @@
-﻿
+
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SGLibCS.Playground", "SGLibCS.Playground\SGLibCS.Playground.csproj", "{DE8496BD-2FC5-4476-BF87-A4A730C5F06B}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SGLibCS.Ms", "SGLibCS.Ms", "{F0DA20BB-1FBD-47DB-9F3C-8D11AFCEB7F5}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Ms", "Ms", "{F0DA20BB-1FBD-47DB-9F3C-8D11AFCEB7F5}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SGLibCS.Ms", "SGLibCS.Ms\SGLibCS.Ms\SGLibCS.Ms.csproj", "{3E4DB4CA-583A-4A82-98A1-DE7499B1EBF3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScuroGuardiano.Ports.Ms", "Ms\ScuroGuardiano.Ports.Ms\ScuroGuardiano.Ports.Ms.csproj", "{3E4DB4CA-583A-4A82-98A1-DE7499B1EBF3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SGLibCS.Ms.Tests", "SGLibCS.Ms\SGLibCS.Ms.Tests\SGLibCS.Ms.Tests.csproj", "{B46367AF-0DA0-4464-A0D5-56F042D6FB25}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScuroGuardiano.Ports.Ms.Tests", "Ms\ScuroGuardiano.Ports.Ms.Tests\ScuroGuardiano.Ports.Ms.Tests.csproj", "{B46367AF-0DA0-4464-A0D5-56F042D6FB25}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
