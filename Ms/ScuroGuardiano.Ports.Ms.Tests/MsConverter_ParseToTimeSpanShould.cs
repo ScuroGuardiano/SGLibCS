@@ -137,10 +137,23 @@ public class MsConverter_ParseToTimeSpanShould
     [Theory]
     [InlineData("30000y")]
     [InlineData("-30000y")]
+    [InlineData("922337203685477.75")]
+    [InlineData("-922337203685477.75")]
     [InlineData("922337203685478ms")]
     public void ParseToTimeSpan_ThrowsOverflowExceptionOnOutOfRange(string input)
     {
         Assert.Throws<OverflowException>(() => MsConverter.ParseToTimeSpan(input));
+    }
+
+    [Theory]
+    [InlineData("922337203685477.5807", true)]
+    [InlineData("922337203685477.625", true)]
+    [InlineData("-922337203685477.5808", false)]
+    [InlineData("-922337203685477.625", false)]
+    public void ParseToTimeSpan_AcceptsTimeSpanMinMaxBoundaries(string input, bool expectMax)
+    {
+        TimeSpan expected = expectMax ? TimeSpan.MaxValue : TimeSpan.MinValue;
+        Assert.Equal(expected, MsConverter.ParseToTimeSpan(input));
     }
 
     [Fact]

@@ -88,6 +88,8 @@ public class MsConverter_TryParseToTimeSpanShould
     [InlineData("١s")]
     [InlineData("30000y")]
     [InlineData("-30000y")]
+    [InlineData("922337203685477.75")]
+    [InlineData("-922337203685477.75")]
     [InlineData("922337203685478ms")]
     public void TryParseToTimeSpan_ReturnsFalseAndZeroOnInvalidOrOverflow(string? input)
     {
@@ -107,7 +109,11 @@ public class MsConverter_TryParseToTimeSpanShould
     [Theory]
     [InlineData("29000y")]
     [InlineData("-29000y")]
-    public void TryParseToTimeSpan_SucceedsNearTimeSpanBounds(string input)
+    [InlineData("922337203685477.5807")]
+    [InlineData("922337203685477.625")]
+    [InlineData("-922337203685477.5808")]
+    [InlineData("-922337203685477.625")]
+    public void TryParseToTimeSpan_SucceedsNearAndAtTimeSpanBounds(string input)
     {
         Assert.True(MsConverter.TryParseToTimeSpan(input, out TimeSpan result));
         Assert.Equal(MsConverter.ParseToTimeSpan(input), result);

@@ -20,10 +20,12 @@ public static partial class MsConverter
     private const double MillisecondsPerWeek = MillisecondsPerDay * 7d;
     private const double MillisecondsPerYear = MillisecondsPerDay * 365.25;
 
-    // Largest-magnitude IEEE 754 double values whose tick counts fit in Int64
-    // (ULP around 9.22e14 is 0.125; the next representable double ±922337203685477.625 overflows TimeSpan).
-    private const double MinTimeSpanMilliseconds = -922_337_203_685_477.5;
-    private const double MaxTimeSpanMilliseconds = 922_337_203_685_477.5;
+    // Largest-magnitude IEEE 754 double values accepted by TimeSpan.FromMilliseconds on modern .NET
+    // (TimeSpan.MinValue/MaxValue.TotalMilliseconds round to ±922337203685477.625; ULP is 0.125, so
+    // ±922337203685477.75 is the first overflowing double). Older runtimes with tighter bounds are
+    // handled by the OverflowException fallback in TryParseToTimeSpan.
+    private const double MinTimeSpanMilliseconds = -922_337_203_685_477.625;
+    private const double MaxTimeSpanMilliseconds = 922_337_203_685_477.625;
 
     // Unambiguous linear pattern: ASCII digits [0-9] only, non-overlapping integer/decimal branches,
     // and \z end-of-string anchor so trailing newlines are rejected.
