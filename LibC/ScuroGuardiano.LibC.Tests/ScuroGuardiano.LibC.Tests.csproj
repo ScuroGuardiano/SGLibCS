@@ -33,8 +33,26 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Condition="'$(LibCHostArch)' == 'Arm64'" Include="../ScuroGuardiano.LibC.linux-arm64/ScuroGuardiano.LibC.linux-arm64.csproj" SetTargetFramework="TargetFramework=$(LibCTargetFramework)" />
+    <ProjectReference Condition="'$(LibCHostArch)' != 'Arm64'" Include="../ScuroGuardiano.LibC.linux-arm64/ScuroGuardiano.LibC.linux-arm64.csproj" SetTargetFramework="TargetFramework=$(LibCTargetFramework)" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <ProjectReference Condition="'$(LibCHostArch)' == 'Arm'" Include="../ScuroGuardiano.LibC.linux-arm/ScuroGuardiano.LibC.linux-arm.csproj" SetTargetFramework="TargetFramework=$(LibCTargetFramework)" />
+    <ProjectReference Condition="'$(LibCHostArch)' != 'Arm'" Include="../ScuroGuardiano.LibC.linux-arm/ScuroGuardiano.LibC.linux-arm.csproj" SetTargetFramework="TargetFramework=$(LibCTargetFramework)" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <ProjectReference Condition="'$(LibCHostArch)' != 'Arm64' and '$(LibCHostArch)' != 'Arm'" Include="../ScuroGuardiano.LibC.linux-x64/ScuroGuardiano.LibC.linux-x64.csproj" SetTargetFramework="TargetFramework=$(LibCTargetFramework)" />
+    <ProjectReference Condition="'$(LibCHostArch)' == 'Arm64' or '$(LibCHostArch)' == 'Arm'" Include="../ScuroGuardiano.LibC.linux-x64/ScuroGuardiano.LibC.linux-x64.csproj" SetTargetFramework="TargetFramework=$(LibCTargetFramework)" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>LibCRootDir</_Parameter1>
+      <_Parameter2>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/..'))</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>LibCConfiguration</_Parameter1>
+      <_Parameter2>$(Configuration)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>LibCTargetFramework</_Parameter1>
+      <_Parameter2>$(LibCTargetFramework)</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
 </Project>

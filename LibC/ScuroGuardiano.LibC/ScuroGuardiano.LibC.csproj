@@ -1,9 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    The package. Its lib/ assembly (compile time, and the fallback) is the linux-x64 build: the API
-    surface is the same on every platform, only values and layouts differ. The platform assemblies go
-    to runtimes/<rid>/lib/, so the runtime loads the one for the machine the app runs on.
+    The package. It ships a compile-time reference assembly in ref/<tfm>/ (the API surface is
+    identical on every supported platform) and no lib/<tfm>/ fallback, so unsupported platforms
+    (e.g. linux-riscv64, linux-x86, Windows, macOS) fail to load the assembly instead of silently
+    executing linux-x64 layouts and syscall numbers. The platform implementation assemblies go to
+    runtimes/<rid>/lib/<tfm>/, so the runtime loads the one for the machine the app runs on.
   -->
   <PropertyGroup>
     <CLibrary>glibc</CLibrary>
@@ -11,6 +13,11 @@
     <PackageId>ScuroGuardiano.LibC</PackageId>
     <Description>Raw bindings to Linux and glibc APIs (syscalls, constants and structs up to Linux 7.3) for linux-x64, linux-arm64 and linux-arm. Fork of Tmds.LibC by Tom Deseyn.</Description>
     <PackageTags>libc;linux;glibc;syscall;pinvoke;io_uring</PackageTags>
+    <ProduceReferenceAssembly>true</ProduceReferenceAssembly>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>false</SuppressDependenciesWhenPacking>
+    <!-- NU5131 warns about ref/ without nuspec <references> (legacy packages.config); PackageReference uses ref/ and runtimes/ directly. -->
+    <NoWarn>$(NoWarn);NU5131</NoWarn>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);LibCPackRuntimeAssemblies</TargetsForTfmSpecificContentInPackage>
   </PropertyGroup>
 
@@ -42,6 +49,8 @@
       <Output TaskParameter="TargetOutputs" ItemName="_LibCPackedRuntimeAssembly" />
     </MSBuild>
     <ItemGroup>
+      <TfmSpecificPackageFile Include="$(TargetRefPath)" PackagePath="ref/$(TargetFramework)/" />
+      <TfmSpecificPackageFile Include="$(DocumentationFile)" Condition="'$(DocumentationFile)' != '' and Exists('$(DocumentationFile)')" PackagePath="ref/$(TargetFramework)/" />
       <TfmSpecificPackageFile Include="@(_LibCPackedRuntimeAssembly)" PackagePath="runtimes/%(_LibCPackedRuntimeAssembly.Rid)/lib/$(TargetFramework)/" />
     </ItemGroup>
   </Target>

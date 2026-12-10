@@ -7,7 +7,10 @@ internal static class ElfReader
     /// <summary>Names (without version) of the symbols an ELF file imports, read with readelf.</summary>
     public static HashSet<string> GetUndefinedSymbols(string elfFile)
     {
-        var startInfo = new ProcessStartInfo("readelf", $"-W -s {elfFile}") { RedirectStandardOutput = true };
+        var startInfo = new ProcessStartInfo("readelf") { RedirectStandardOutput = true };
+        startInfo.ArgumentList.Add("-W");
+        startInfo.ArgumentList.Add("-s");
+        startInfo.ArgumentList.Add(elfFile);
         using var readelf = Process.Start(startInfo) ?? throw new InvalidOperationException("Could not start readelf");
 
         var undefinedSymbols = new HashSet<string>();

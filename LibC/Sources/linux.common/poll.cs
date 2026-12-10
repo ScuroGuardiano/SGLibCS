@@ -21,8 +21,8 @@ public static unsafe partial class LibC
     public static short POLLMSG => 0x400;
     public static short POLLRDHUP => 0x2000;
 
-    [LibraryImport(libc)]
+    [LibraryImport(libc, SetLastError = true)]
     public static partial int poll(pollfd* fds, ulong_t nfds, int timeout);
-    [LibraryImport(libc)]
+    [LibraryImport(libc, SetLastError = true)]
     public static partial int ppoll(pollfd* fds, ulong_t nfds, timespec* timeout, sigset_t* sigmask);
 }

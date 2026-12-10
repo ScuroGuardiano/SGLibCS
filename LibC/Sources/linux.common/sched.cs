@@ -90,26 +90,38 @@ public static unsafe partial class LibC
 
     public static void CPU_SET_S(int cpu, size_t cpusetsize, cpu_set_t* set)
     {
-        if (cpu / 8 < (int)cpusetsize)
+        if (cpu >= 0)
         {
-            ((size_t*)set)[cpu / 8 / SizeOf.size_t] |= (size_t)1 << (cpu % (8 * SizeOf.size_t));
+            size_t index = (uint)cpu / (uint)(8 * SizeOf.size_t);
+            if (index < cpusetsize / SizeOf.size_t)
+            {
+                ((size_t*)set)[index] |= (size_t)1 << (cpu % (8 * SizeOf.size_t));
+            }
         }
     }
 
     public static void CPU_CLR_S(int cpu, size_t cpusetsize, cpu_set_t* set)
     {
-        if (cpu / 8 < (int)cpusetsize)
+        if (cpu >= 0)
         {
-            ((size_t*)set)[cpu / 8 / SizeOf.size_t] &= ~((size_t)1 << (cpu % (8 * SizeOf.size_t)));
+            size_t index = (uint)cpu / (uint)(8 * SizeOf.size_t);
+            if (index < cpusetsize / SizeOf.size_t)
+            {
+                ((size_t*)set)[index] &= ~((size_t)1 << (cpu % (8 * SizeOf.size_t)));
+            }
         }
     }
 
     public static bool CPU_ISSET_S(int cpu, size_t cpusetsize, cpu_set_t* set)
     {
-        if (cpu / 8 < (int)cpusetsize)
+        if (cpu >= 0)
         {
-            size_t value = ((size_t*)set)[cpu / 8 / SizeOf.size_t] & ((size_t)1 << (cpu % (8 * SizeOf.size_t)));
-            return value != 0;
+            size_t index = (uint)cpu / (uint)(8 * SizeOf.size_t);
+            if (index < cpusetsize / SizeOf.size_t)
+            {
+                size_t value = ((size_t*)set)[index] & ((size_t)1 << (cpu % (8 * SizeOf.size_t)));
+                return value != 0;
+            }
         }
         return false;
     }
@@ -151,7 +163,7 @@ public static unsafe partial class LibC
     {
         size_t* s = (size_t*)set;
         size_t count = 0;
-        for (size_t i = 0; i < size / SizeOf.ssize_t; i++)
+        for (size_t i = 0; i < size / SizeOf.size_t; i++)
         {
             size_t n = s[i];
             while (n != 0)
@@ -176,7 +188,7 @@ public static unsafe partial class LibC
     {
         size_t* s1 = (size_t*)set1;
         size_t* s2 = (size_t*)set2;
-        for (int i = 0; i < size / SizeOf.size_t; i++)
+        for (size_t i = 0; i < size / SizeOf.size_t; i++)
         {
             if (s1[i] != s2[i])
             {

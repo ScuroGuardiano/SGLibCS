@@ -6,20 +6,20 @@ namespace ScuroGuardiano.LibC;
 
 public static partial class LibC
 {
-    public static uint STATX_ATTR_APPEND => 32U;
-    public static uint STATX_ATTR_AUTOMOUNT => 0x1000U;
-    public static uint STATX_ATTR_COMPRESSED => 4U;
-    public static uint STATX_ATTR_DAX => 0x200000U;
-    public static uint STATX_ATTR_ENCRYPTED => 0x800U;
-    public static uint STATX_ATTR_IMMUTABLE => 16U;
-    public static uint STATX_ATTR_MOUNT_ROOT => 0x2000U;
-    public static uint STATX_ATTR_NODUMP => 64U;
-    public static uint STATX_ATTR_VERITY => 0x100000U;
-    public static uint STATX_ATTR_WRITE_ATOMIC => 0x400000U;
     public static uint STATX_DIOALIGN => 0x2000U;
     public static uint STATX_DIO_READ_ALIGN => 0x20000U;
     public static uint STATX_MNT_ID => 0x1000U;
     public static uint STATX_MNT_ID_UNIQUE => 0x4000U;
     public static uint STATX_SUBVOL => 0x8000U;
     public static uint STATX_WRITE_ATOMIC => 0x10000U;
+    public static ulong STATX_ATTR_APPEND => 32UL;
+    public static ulong STATX_ATTR_AUTOMOUNT => 0x1000UL;
+    public static ulong STATX_ATTR_COMPRESSED => 4UL;
+    public static ulong STATX_ATTR_DAX => 0x200000UL;
+    public static ulong STATX_ATTR_ENCRYPTED => 0x800UL;
+    public static ulong STATX_ATTR_IMMUTABLE => 16UL;
+    public static ulong STATX_ATTR_MOUNT_ROOT => 0x2000UL;
+    public static ulong STATX_ATTR_NODUMP => 64UL;
+    public static ulong STATX_ATTR_VERITY => 0x100000UL;
+    public static ulong STATX_ATTR_WRITE_ATOMIC => 0x400000UL;
 }

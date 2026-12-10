@@ -11,5 +11,5 @@ public partial struct blksize_t
 {
     private long __value;
     internal long Value => __value;
-    public blksize_t(long value) => __value = value;
+    private blksize_t(long value) => __value = value;
 }

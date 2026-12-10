@@ -26,8 +26,6 @@ sysroot=/usr/$triple
 [[ -d $sysroot/include ]] || sysroot=/usr
 includes=(-isystem "$sysroot/include")
 [[ -d /usr/include/$triple ]] && includes+=(-isystem "/usr/include/$triple")
-libc=$sysroot/lib/libc.so.6
-[[ -f $libc ]] || libc=/lib/$triple/libc.so.6
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -57,10 +55,18 @@ for c in "$work"/c/*.c; do
 done
 echo "$arch ($tfm): $(ls "$work"/c/*.c | wc -l) programs, $failed failed"
 
-readelf -W --dyn-syms "$libc" | awk '$7 != "UND" { sub(/@.*/, "", $8); print $8 }' | sort -u > "$work/symbols"
+libs=()
+for soname in libc.so.6 libdl.so.2 libpthread.so.0; do
+  if [[ -f $sysroot/lib/$soname ]]; then
+    libs+=("$sysroot/lib/$soname")
+  elif [[ -f /lib/$triple/$soname ]]; then
+    libs+=("/lib/$triple/$soname")
+  fi
+done
+readelf -W --dyn-syms "${libs[@]}" | awk '$7 != "UND" { sub(/@.*/, "", $8); print $8 }' | sort -u > "$work/symbols"
 check imports "$dll" | sort -u > "$work/imports"
-missing=$(awk '$1 ~ /^libc/ { print $2 }' "$work/imports" | grep -vxFf "$work/symbols" || true)
-echo "$arch ($tfm): $(wc -l < "$work/imports") imports, missing from $(basename "$libc"): ${missing:-none}"
+missing=$(awk '$1 ~ /^lib(c|dl|pthread)/ { print $2 }' "$work/imports" | grep -vxFf "$work/symbols" || true)
+echo "$arch ($tfm): $(wc -l < "$work/imports") imports, missing from glibc: ${missing:-none}"
 [[ -z $missing ]] || failed=$((failed + 1))
 
 exit $(( failed > 0 ))
