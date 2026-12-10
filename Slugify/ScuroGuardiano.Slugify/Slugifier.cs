@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Buffers;
 using System.Text;
 using ScuroGuardiano.Slugify.ThirdParty.Apache.Lucene.Net;
 
@@ -50,56 +51,84 @@ namespace ScuroGuardiano.Slugify
         /// </summary>
         public bool ConvertToLowercase { get; internal set; } = true;
 
+#if NET10_0_OR_GREATER
         /// <summary>
         /// Create slug from input
         /// </summary>
         /// <param name="input"></param>
         /// <returns></returns>
-        public string Slugify(string input)
+        public string Slugify(ReadOnlySpan<char> input)
         {
-            // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-            if (input is null)
+            var asciiString = FoldToASCII(input);
+            return SlugifyCore(asciiString);
+        }
+#else
+        /// <summary>
+        /// Create slug from input
+        /// </summary>
+        /// <param name="input"></param>
+        /// <returns></returns>
+        public string Slugify(ReadOnlySpan<char> input)
+        {
+            var asciiString = FoldToASCII(input.ToString()); // Sadly, netstrandard2.1 doesn't support normalization to span
+            return SlugifyCore(asciiString);
+        }
+#endif
+
+        /// <summary>
+        /// Create slug from input.
+        /// </summary>
+        /// <param name="input">Input string</param>
+        /// <returns>slug made of string or empty string if null or empty string passed</returns>
+        public string Slugify(string? input)
+        {
+            if (string.IsNullOrEmpty(input))
             {
-                throw new ArgumentNullException(nameof(input));
+                return "";
             }
 
             var asciiString = FoldToASCII(input);
+            return SlugifyCore(asciiString);
+        }
 
+        private string SlugifyCore(string foldedString)
+        {
             if (Trim)
             {
-                asciiString = asciiString.Trim();
+                foldedString = foldedString.Trim();
             }
 
             if (ConvertToLowercase)
             {
-                asciiString = asciiString.ToLowerInvariant();
+                foldedString = foldedString.ToLowerInvariant();
             }
 
-            asciiString = CollapseReplacement ? ReplaceWithCollapse(asciiString) : ReplaceWithoutCollapse(asciiString);
+            foldedString = CollapseReplacement ? ReplaceWithCollapse(foldedString) : ReplaceWithoutCollapse(foldedString);
 
             switch (RemoveLeadingReplacement)
             {
                 case true when RemoveTrailingReplacement:
-                    asciiString = asciiString.Trim(Replacement);
+                    foldedString = foldedString.Trim(Replacement);
                     break;
                 case true:
-                    asciiString = asciiString.TrimStart(Replacement);
+                    foldedString = foldedString.TrimStart(Replacement);
                     break;
                 default:
                 {
                     if (RemoveTrailingReplacement)
                     {
-                        asciiString = asciiString.TrimEnd(Replacement);
+                        foldedString = foldedString.TrimEnd(Replacement);
                     }
 
                     break;
                 }
             }
 
-            return asciiString;
+            return foldedString;
         }
 
         internal Slugifier() {}
+
 
         private string ReplaceWithoutCollapse(ReadOnlySpan<char> input)
         {
@@ -121,35 +150,133 @@ namespace ScuroGuardiano.Slugify
         private string ReplaceWithCollapse(ReadOnlySpan<char> input)
         {
             StringBuilder sb = new StringBuilder();
-            var wasLastReplaced = false;
+            var replacementAdded = false;
 
             foreach (var c in input)
             {
+                if (c == Replacement)
+                {
+                    goto replacementPath;
+                }
+
                 if (AllowedCharacters.Contains(c))
                 {
                     sb.Append(c);
-                    wasLastReplaced = false;
+                    replacementAdded = false;
                     continue;
                 }
 
-                if (wasLastReplaced)
+                replacementPath:
+                if (replacementAdded)
                 {
                     continue;
                 }
 
                 sb.Append(Replacement);
-                wasLastReplaced = true;
+                replacementAdded = true;
             }
 
             return sb.ToString();
         }
 
         // ReSharper disable once InconsistentNaming
+#if NET10_0_OR_GREATER
         private string FoldToASCII(ReadOnlySpan<char> input)
         {
+            if (!input.IsNormalized())
+            {
+                return FoldToASCIINormalize(input);
+            }
+
+            if (input.Length <= 1024)
+            {
+                return FoldToASCIISmallInput(input);
+            }
+
+            char[] output = ArrayPool<char>.Shared.Rent(input.Length * 4);
+            try
+            {
+                var chars = ASCIIFolder.FoldToASCII(input, 0, output, 0, input.Length);
+                return new string(output[..chars]);
+            }
+            finally
+            {
+                ArrayPool<char>.Shared.Return(output);
+            }
+        }
+
+        private string FoldToASCIINormalize(ReadOnlySpan<char> input)
+        {
+            if (input.Length <= 1024)
+            {
+                return FoldToASCIISmallInputNormalize(input);
+            }
+
+            char[] normalized = ArrayPool<char>.Shared.Rent(input.Length * 3);
+            char[] output = ArrayPool<char>.Shared.Rent(input.Length * 4);
+            try
+            {
+                if (!input.TryNormalize(normalized, out var charsWritten))
+                {
+                    throw new ArgumentException("Input cannot be normalized", nameof(input));
+                }
+                normalized = normalized[..charsWritten];
+                var chars = ASCIIFolder.FoldToASCII(normalized, 0, output, 0, normalized.Length);
+                return new string(output[..chars]);
+            }
+            finally
+            {
+                ArrayPool<char>.Shared.Return(normalized);
+                ArrayPool<char>.Shared.Return(output);
+            }
+
+        }
+
+        private string FoldToASCIISmallInput(ReadOnlySpan<char> input)
+        {
+            Span<char> output = stackalloc char[input.Length * 4];
+            var chars = ASCIIFolder.FoldToASCII(input, 0, output, 0, input.Length);
+            return new string(output[..chars]);
+        }
+
+        private string FoldToASCIISmallInputNormalize(ReadOnlySpan<char> input)
+        {
+            Span<char> normalized = stackalloc char[input.Length * 3];
+            Span<char> output = stackalloc char[input.Length * 4];
+
+            if (!input.TryNormalize(normalized, out var charsWritten))
+            {
+                throw new ArgumentException("Input cannot be normalized", nameof(input));
+            }
+
+            normalized = normalized[..charsWritten];
+            var chars = ASCIIFolder.FoldToASCII(normalized, 0, output, 0, normalized.Length);
+            return new string(output[..chars]);
+        }
+#else
+        private string FoldToASCII(string input)
+        {
+            if (!input.IsNormalized())
+            {
+                input = input.Normalize(NormalizationForm.FormC);
+            }
+
+            if (input.Length <= 1024)
+            {
+                return FoldToASCIISmallInput(input);
+            }
+
             var output = new char[input.Length * 4];
             var chars = ASCIIFolder.FoldToASCII(input, 0, output, 0, input.Length);
             return new string(output.AsSpan(0, chars));
         }
+
+        private string FoldToASCIISmallInput(ReadOnlySpan<char> input)
+        {
+            Span<char> output = stackalloc char[input.Length * 4];
+            var chars = ASCIIFolder.FoldToASCII(input, 0, output, 0, input.Length);
+            return new string(output[..chars]);
+        }
+#endif
     }
 }

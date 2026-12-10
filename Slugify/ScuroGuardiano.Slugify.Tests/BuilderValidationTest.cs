@@ -23,11 +23,13 @@ public class BuilderValidationTest
         Assert.Throws<ArgumentException>(() => new SlugifierBuilder().WithAllowedCharacters(""));
     }
 
-    // Note: If null-to-empty is preferred instead of throwing, Slugify's parameter should be
-    // typed as string? and this test flipped to Assert.Equal("", _slugifier.Slugify(null)).
+    /// <summary>
+    /// With <see cref="Slugifier.Slugify"/> signature changed to accept only <c>ReadOnlySpan{char}</c>,
+    /// method will return empty slug for null input. This is how implicit conversion to ReadOnlySpan works.
+    /// </summary>
     [Fact]
-    public void Slugify_NullInput_ThrowsArgumentNullException()
+    public void Slugify_NullInput_ReturnsEmptySlug()
     {
-        Assert.Throws<ArgumentNullException>(() => _slugifier.Slugify(null!));
+        Assert.Equal(string.Empty, _slugifier.Slugify(null));
     }
 }
