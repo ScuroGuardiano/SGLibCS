@@ -3,9 +3,19 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+cmd="${1:-build}"
+case "$cmd" in
+  build|test|pack|publish-demo)
+    ;;
+  *)
+    echo "usage: $0 [build|test|pack|publish-demo]" >&2
+    exit 2
+    ;;
+esac
+
 rustup target list --installed | grep -qx wasm32-wasip1 || rustup target add wasm32-wasip1
 
-case "${1:-build}" in
+case "$cmd" in
   build)
     dotnet build MathCore.slnx -c Release
     ;;
@@ -21,9 +31,5 @@ case "${1:-build}" in
     ;;
   publish-demo)
     dotnet publish ScuroGuardiano.Ports.MathCore.Demo -c Release -r "${RID:-linux-x64}"
-    ;;
-  *)
-    echo "usage: $0 [build|test|pack|publish-demo]" >&2
-    exit 2
     ;;
 esac

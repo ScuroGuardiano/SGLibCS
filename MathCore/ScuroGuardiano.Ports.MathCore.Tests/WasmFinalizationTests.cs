@@ -16,8 +16,7 @@ public sealed class WasmFinalizationTests
         CollectAndFinalize();
         var before = WasmRuntime.TickerUsers;
 
-        CreateUndisposed();
-        Assert.Equal(before + Count, WasmRuntime.TickerUsers);
+        CreateAndVerifyUndisposed(before);
 
         CollectAndFinalize();
         Assert.Equal(before, WasmRuntime.TickerUsers);
@@ -36,12 +35,18 @@ public sealed class WasmFinalizationTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void CreateUndisposed()
+    private static void CreateAndVerifyUndisposed(int before)
     {
+        var converters = new List<LatexToMathML>(Count);
         for (var i = 0; i < Count; i++)
         {
-            _ = new LatexToMathML().Convert("x");
+            var converter = new LatexToMathML();
+            _ = converter.Convert("x");
+            converters.Add(converter);
         }
+
+        Assert.Equal(before + Count, WasmRuntime.TickerUsers);
+        GC.KeepAlive(converters);
     }
 
     private static void CollectAndFinalize()

@@ -20,11 +20,12 @@ internal sealed class WasmSandbox : IDisposable
     private readonly Store _store;
     private readonly Memory _memory;
     private readonly ulong _deadlineTicks;
-    private readonly int _outPtr;
+    private readonly uint _outPtr;
     private readonly MemoryStream _stderr = new();
 
     private readonly Func<int, int> _alloc;
     private readonly Action<int, int> _free;
+    private readonly Action _clearOut;
     private readonly Func<int, int, int> _converterNew;
     private readonly Func<int, int> _converterFree;
     private readonly Func<int, int, int, int, int> _convert;
@@ -57,6 +58,7 @@ internal sealed class WasmSandbox : IDisposable
             _memory = _instance.GetMemory("memory") ?? throw MissingExport("memory");
             _alloc = Require(_instance.GetFunction<int, int>("mc_alloc"), "mc_alloc");
             _free = Require(_instance.GetAction<int, int>("mc_free"), "mc_free");
+            _clearOut = Require(_instance.GetAction("mc_clear_out"), "mc_clear_out");
             _converterNew = Require(_instance.GetFunction<int, int, int>("mc_converter_new"), "mc_converter_new");
             _converterFree = Require(_instance.GetFunction<int, int>("mc_converter_free"), "mc_converter_free");
             _convert = Require(_instance.GetFunction<int, int, int, int, int>("mc_convert"), "mc_convert");
@@ -69,14 +71,14 @@ internal sealed class WasmSandbox : IDisposable
                 Wrap(initialize);
             }
 
-            var abiVersion = Require(_instance.GetFunction<int>("mc_abi_version"), "mc_abi_version")();
+            var abiVersion = Wrap(Require(_instance.GetFunction<int>("mc_abi_version"), "mc_abi_version"));
             if (abiVersion != WasmRuntime.AbiVersion)
             {
                 throw new InvalidOperationException(
                     $"Embedded math-core module has ABI version {abiVersion}, expected {WasmRuntime.AbiVersion}.");
             }
 
-            _outPtr = Require(_instance.GetFunction<int>("mc_out"), "mc_out")();
+            _outPtr = unchecked((uint)Wrap(Require(_instance.GetFunction<int>("mc_out"), "mc_out")));
         }
         catch
         {
@@ -88,8 +90,11 @@ internal sealed class WasmSandbox : IDisposable
     /// <summary>A call trapped; the instance's internal state can no longer be trusted.</summary>
     public bool IsPoisoned { get; private set; }
 
+    /// <summary>Current size of the sandbox's WebAssembly linear memory in bytes.</summary>
+    public long MemoryByteLength => _memory.GetLength();
+
     /// <summary>Auxiliary integer of the last call (handle or warning bits).</summary>
-    public int LastAux => _memory.ReadInt32(_outPtr + 8);
+    public int LastAux => _memory.ReadInt32(_outPtr + 8L);
 
     public NativeStatus CreateConverter(ReadOnlySpan<byte> configJson, out int handle)
     {
@@ -105,8 +110,19 @@ internal sealed class WasmSandbox : IDisposable
         // Encode straight into the module's memory: no intermediate byte[].
         var byteCount = Encoding.UTF8.GetByteCount(latex);
         var ptr = Allocate(byteCount);
-        Encoding.UTF8.GetBytes(latex, _memory.GetSpan((uint)ptr, byteCount));
-        return Invoke(ptr, byteCount, static (s, p, l, h, f) => s._convert(h, p, l, f), handle, flags);
+        try
+        {
+            if (byteCount > 0)
+            {
+                Encoding.UTF8.GetBytes(latex, _memory.GetSpan((uint)ptr, byteCount));
+            }
+
+            return (NativeStatus)Wrap(() => _convert(handle, ptr, byteCount, flags));
+        }
+        finally
+        {
+            FreeIfAlive(ptr, byteCount);
+        }
     }
 
     public NativeStatus ConvertAll(int handle, ReadOnlySpan<byte> snippetsJson) =>
@@ -114,18 +130,42 @@ internal sealed class WasmSandbox : IDisposable
 
     public NativeStatus ResetGlobalState(int handle) => (NativeStatus)Wrap(() => _resetGlobalState(handle));
 
-    /// <summary>Copies the last call's payload out of the module as a string.</summary>
+    /// <summary>Copies the last call's payload out of the module as a string and releases the module's buffer.</summary>
     public string ReadPayloadString()
     {
         var (ptr, len) = PayloadLocation();
-        return len == 0 ? "" : Encoding.UTF8.GetString(_memory.GetSpan((uint)ptr, len));
+        if (len == 0)
+        {
+            return "";
+        }
+
+        try
+        {
+            return Encoding.UTF8.GetString(_memory.GetSpan(ptr, len));
+        }
+        finally
+        {
+            ClearOutIfAlive();
+        }
     }
 
-    /// <summary>Copies the last call's payload out of the module.</summary>
+    /// <summary>Copies the last call's payload out of the module and releases the module's buffer.</summary>
     public byte[] ReadPayloadBytes()
     {
         var (ptr, len) = PayloadLocation();
-        return len == 0 ? [] : _memory.GetSpan((uint)ptr, len).ToArray();
+        if (len == 0)
+        {
+            return [];
+        }
+
+        try
+        {
+            return _memory.GetSpan(ptr, len).ToArray();
+        }
+        finally
+        {
+            ClearOutIfAlive();
+        }
     }
 
     /// <summary>Calls an export by name; used only by tests to reach the shim's test hooks.</summary>
@@ -141,25 +181,88 @@ internal sealed class WasmSandbox : IDisposable
         _stderr.Dispose();
     }
 
-    private (int Ptr, int Len) PayloadLocation() => (_memory.ReadInt32(_outPtr), _memory.ReadInt32(_outPtr + 4));
+    internal static int ValidatePayloadBounds(uint ptr, uint len, long memoryByteLength)
+    {
+        if (len == 0)
+        {
+            return 0;
+        }
+
+        if (len > int.MaxValue)
+        {
+            throw new MathCoreEngineException(
+                EngineFailure.OutOfMemory,
+                $"The sandbox returned a payload of {len:N0} bytes, which exceeds the maximum supported host buffer size ({int.MaxValue:N0} bytes).");
+        }
+
+        if ((ulong)ptr + len > (ulong)memoryByteLength)
+        {
+            throw new MathCoreEngineException(
+                EngineFailure.Trap,
+                $"The sandbox returned an out-of-bounds payload descriptor (ptr={ptr}, len={len}, memory={memoryByteLength}).");
+        }
+
+        return (int)len;
+    }
+
+    private (uint Ptr, int Len) PayloadLocation()
+    {
+        var ptr = unchecked((uint)_memory.ReadInt32(_outPtr));
+        var len = unchecked((uint)_memory.ReadInt32(_outPtr + 4L));
+        try
+        {
+            var validatedLen = ValidatePayloadBounds(ptr, len, _memory.GetLength());
+            return (ptr, validatedLen);
+        }
+        catch (MathCoreEngineException ex)
+        {
+            if (ex.Reason == EngineFailure.Trap)
+            {
+                IsPoisoned = true;
+            }
+            else
+            {
+                ClearOutIfAlive();
+            }
+
+            throw;
+        }
+    }
 
     private NativeStatus CallWithInput(
         ReadOnlySpan<byte> input, Func<WasmSandbox, int, int, int, int, int> call, int a, int b)
     {
-        var ptr = Allocate(input.Length);
-        input.CopyTo(_memory.GetSpan((uint)ptr, input.Length));
-        return Invoke(ptr, input.Length, call, a, b);
+        var len = input.Length;
+        var ptr = Allocate(len);
+        try
+        {
+            if (len > 0)
+            {
+                input.CopyTo(_memory.GetSpan((uint)ptr, len));
+            }
+
+            return (NativeStatus)Wrap(() => call(this, ptr, len, a, b));
+        }
+        finally
+        {
+            FreeIfAlive(ptr, len);
+        }
     }
 
-    private NativeStatus Invoke(int ptr, int len, Func<WasmSandbox, int, int, int, int, int> call, int a, int b)
+    private void FreeIfAlive(int ptr, int len)
     {
-        var status = Wrap(() => call(this, ptr, len, a, b));
-        if (len > 0)
+        if (len > 0 && ptr != 0 && !IsPoisoned)
         {
             Wrap(() => _free(ptr, len));
         }
+    }
 
-        return (NativeStatus)status;
+    private void ClearOutIfAlive()
+    {
+        if (!IsPoisoned)
+        {
+            Wrap(_clearOut);
+        }
     }
 
     private int Allocate(int length)
@@ -207,6 +310,13 @@ internal sealed class WasmSandbox : IDisposable
             var diagnostics = Diagnostics();
             throw new MathCoreEngineException(
                 EngineFailure.Trap, $"The WebAssembly runtime failed: {ex.Message}", diagnostics, ex);
+        }
+        finally
+        {
+            if (!IsPoisoned)
+            {
+                _store.SetEpochDeadline(NoDeadline);
+            }
         }
     }
 
