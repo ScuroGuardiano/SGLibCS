@@ -1,4 +1,4 @@
-namespace SGLibCS.Ms.Tests;
+namespace ScuroGuardiano.Ports.Ms.Tests;
 
 public class MsConverter_ParseToTimeSpanShould
 {
@@ -36,223 +36,267 @@ public class MsConverter_ParseToTimeSpanShould
     [InlineData("1 Ms")]
     public void ParseToTimeSpan_NotThrow(string input)
     {
-        try
-        {
-            MsConverter.ParseToTimeSpan(input);
-        }
-        catch
-        {
-            Assert.Fail("MsConverter.ParseToTimeSpan should not throw on valid input");
-        }
+        Exception? exception = Record.Exception(() => MsConverter.ParseToTimeSpan(input));
+        Assert.Null(exception);
     }
 
     [Fact]
     public void ParseToTimeSpan_PreserveMs()
     {
-        var expected = TimeSpan.FromMilliseconds(100);
+        TimeSpan expected = TimeSpan.FromMilliseconds(100);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("100"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertFromMToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(60000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(60000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1m"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertFromHToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(3600000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(3600000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1h"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertFromDToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(172800000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(172800000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("2d"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertFromWToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(1814400000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(1814400000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("3w"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertFromSToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(5000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(5000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("5s"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertFromMsToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(1337);
+        TimeSpan expected = TimeSpan.FromMilliseconds(1337);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1337ms"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertFromYToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(31557600000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(31557600000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1y"));
     }
 
     [Fact]
     public void ParseToTimeSpan_WorkWithDecimal()
     {
-        var expected = TimeSpan.FromMilliseconds(5400000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(5400000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1.5h"));
     }
 
     [Fact]
     public void ParseToTimeSpan_WorkWithMultipleSpaces()
     {
-        var expected = TimeSpan.FromMilliseconds(1000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(1000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1   s"));
+    }
+
+    [Fact]
+    public void ParseToTimeSpan_ThrowsArgumentNullExceptionOnNull()
+    {
+        Assert.Throws<ArgumentNullException>(() => MsConverter.ParseToTimeSpan(null!));
+    }
+
+    [Fact]
+    public void ParseToTimeSpan_ThrowsArgumentExceptionOnEmptyOrTooLong()
+    {
+        Assert.Throws<ArgumentException>(() => MsConverter.ParseToTimeSpan(string.Empty));
+        Assert.Throws<ArgumentException>(() => MsConverter.ParseToTimeSpan(new string('0', 100) + "1"));
     }
 
     [Theory]
     [InlineData("xD")]
     [InlineData("ms")]
     [InlineData("10-.5")]
-    public void ParseToTimeSpan_ThrowOnInvalid(string input)
+    [InlineData("10s\n")]
+    [InlineData("١s")]
+    public void ParseToTimeSpan_ThrowsFormatExceptionOnInvalid(string input)
     {
-        Assert.ThrowsAny<Exception>(() => {
-            MsConverter.ParseToTimeSpan(input);
-        });
+        Assert.Throws<FormatException>(() => MsConverter.ParseToTimeSpan(input));
+    }
+
+    [Theory]
+    [InlineData("30000y")]
+    [InlineData("-30000y")]
+    [InlineData("922337203685477.75")]
+    [InlineData("-922337203685477.75")]
+    [InlineData("922337203685478ms")]
+    public void ParseToTimeSpan_ThrowsOverflowExceptionOnOutOfRange(string input)
+    {
+        Assert.Throws<OverflowException>(() => MsConverter.ParseToTimeSpan(input));
+    }
+
+    [Theory]
+    [InlineData("922337203685477.5807", true)]
+    [InlineData("922337203685477.625", true)]
+    [InlineData("-922337203685477.5808", false)]
+    [InlineData("-922337203685477.625", false)]
+    public void ParseToTimeSpan_AcceptsTimeSpanMinMaxBoundaries(string input, bool expectMax)
+    {
+        TimeSpan expected = expectMax ? TimeSpan.MaxValue : TimeSpan.MinValue;
+        Assert.Equal(expected, MsConverter.ParseToTimeSpan(input));
     }
 
     [Fact]
     public void ParseToTimeSpan_IsCaseInsensitive()
     {
-        var expected = TimeSpan.FromMilliseconds(5400000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(5400000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1.5H"));
     }
 
     [Fact]
     public void ParseToTimeSpan_WorksWithNumbersStartingFromDot()
     {
-        var expected = TimeSpan.FromMilliseconds(0.5);
+        TimeSpan expected = TimeSpan.FromMilliseconds(0.5);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan(".5ms"));
     }
 
     [Fact]
     public void ParseToTimeSpan_WorksWithNegativeIntegers()
     {
-        var expected = TimeSpan.FromMilliseconds(-100);
+        TimeSpan expected = TimeSpan.FromMilliseconds(-100);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("-100ms"));
     }
 
     [Fact]
     public void ParseToTimeSpan_WorksWithNegativeDecimals()
     {
-        var expected1 = TimeSpan.FromMilliseconds(-5400000);
+        TimeSpan expected1 = TimeSpan.FromMilliseconds(-5400000);
         Assert.Equal(expected1, MsConverter.ParseToTimeSpan("-1.5h"));
 
-        var expected2 = TimeSpan.FromMilliseconds(-47336400000);
+        TimeSpan expected2 = TimeSpan.FromMilliseconds(-47336400000);
         Assert.Equal(expected2, MsConverter.ParseToTimeSpan("-1.5y"));
     }
 
     [Fact]
     public void ParseToTimeSpan_WorksWithNegativeDecimalsStartingWithDot()
     {
-        var expected = TimeSpan.FromMilliseconds(-1800000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(-1800000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("-.5h"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertMillisecondsToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(53);
+        TimeSpan expected = TimeSpan.FromMilliseconds(53);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("53 milliseconds"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertMsecsToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(17);
+        TimeSpan expected = TimeSpan.FromMilliseconds(17);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("17 msecs"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertSecToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(1000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(1000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1 sec"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertSecsToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(5000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(5000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("5 secs"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertMinToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(60000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(60000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1 min"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertHrToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(3600000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(3600000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1 hr"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertDaysToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(172800000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(172800000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("2 days"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertWeekToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(604800000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(604800000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1 week"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertYearToMs()
     {
-        var expected = TimeSpan.FromMilliseconds(31557600000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(31557600000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1 year"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertLongWithDecimals()
     {
-        var expected = TimeSpan.FromMilliseconds(5400000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(5400000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("1.5 hours"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertLongWithNegatives()
     {
-        var expected = TimeSpan.FromMilliseconds(-100);
+        TimeSpan expected = TimeSpan.FromMilliseconds(-100);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("-100 milliseconds"));
     }
 
     [Fact]
     public void ParseToTimeSpan_ConvertLongWithNegativeDecimals()
     {
-        var expected = TimeSpan.FromMilliseconds(-5400000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(-5400000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("-1.5 hour"));
     }
 
     [Fact]
-    public void ParseToTimeSpan_ConverLongWithNegativeDecimalsStartingFromDot()
+    public void ParseToTimeSpan_ConvertLongWithNegativeDecimalsStartingFromDot()
     {
-        var expected = TimeSpan.FromMilliseconds(-1800000);
+        TimeSpan expected = TimeSpan.FromMilliseconds(-1800000);
         Assert.Equal(expected, MsConverter.ParseToTimeSpan("-.5 hrs"));
+    }
+
+    [Theory]
+    [InlineData("de-DE")]
+    [InlineData("fr-FR")]
+    [InlineData("pl-PL")]
+    [InlineData("tr-TR")]
+    [InlineData("sv-SE")]
+    public void ParseToTimeSpan_IsCultureInvariant(string cultureName)
+    {
+        CultureTestHelper.RunWithCulture(cultureName, () =>
+        {
+            Assert.Equal(TimeSpan.FromHours(1.5), MsConverter.ParseToTimeSpan("1.5h"));
+            Assert.Equal(TimeSpan.FromMinutes(1), MsConverter.ParseToTimeSpan("1 MIN"));
+        });
     }
 }

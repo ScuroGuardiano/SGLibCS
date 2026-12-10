@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Test method names use underscores. -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!--
+    Tests net11.0 by default. Test the .NET Standard 2.0 build with -p:MsTargetFramework=netstandard2.0.
+  -->
+  <PropertyGroup>
+    <MsTargetFramework Condition="'$(MsTargetFramework)' == ''">net11.0</MsTargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../ScuroGuardiano.Ports.Ms/ScuroGuardiano.Ports.Ms.csproj" SetTargetFramework="TargetFramework=$(MsTargetFramework)" />
+  </ItemGroup>
+
+</Project>

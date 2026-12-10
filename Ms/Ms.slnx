@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ScuroGuardiano.Ports.Ms/ScuroGuardiano.Ports.Ms.csproj" />
+  <Project Path="ScuroGuardiano.Ports.Ms.Tests/ScuroGuardiano.Ports.Ms.Tests.csproj" />
+</Solution>
