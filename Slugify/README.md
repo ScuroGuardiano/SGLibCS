@@ -16,6 +16,22 @@ var slug = slugifier.Slugify("Unions in C# actually sucks.");
 Should work with many diacritics, like Polish, German, Spanish, Scandinavian.
 Apache Lucene's `ASCIIFolder` was used to achieve it.
 
+> [!IMPORTANT]
+> If you use ***netstandard2.1*** version of library, ***DO NOT*** cast string to span, like that:
+> ```cs
+> // DO:
+> var slug = slugifier.Slugify(myString);
+> // DON'T
+> var slug = slugifier.Slugify(myString.AsSpan());
+> ```
+> netstandard2.1 doesn't support `.IsNormalized` and `.Normalize` on spans, so I have to
+> allocate string for it.
+> 
+> Doing `Slugify(myString.AsSpan())` will cause needless allocation of entire input string
+>
+> BTW on .NET 11 version you also don't need to do that, it will be casted to span inside.
+
+
 > [!WARNING]
 > - it doesn't support other alphabets than Latin-based.
 > - it can emit multiple replacements for surrogate-pairs like emoji, won't fix it.
@@ -79,7 +95,8 @@ Apache Lucene's `ASCIIFolder` was used to achieve it.
 </details>
 
 ## Performance
-It's not implemented in most performant way but my benchmarks showed 500ns for pretty long string, so for me it's whatever. I wonder who has slugify in their hot path.
+~~It's not implemented in most performant way but my benchmarks showed 500ns for pretty long string, so for me it's whatever. I wonder who has slugify in their hot path.~~  
+I optimized the shit outta it! (Probably could be improved further but I have no ideas and energy.)
 
 ## Credits
 This project contains code from [Apache Lucene](https://github.com/apache/lucenenet) project, which is licenced under Apache 2.0 license.
