@@ -62,9 +62,14 @@ namespace ScuroGuardiano.Slugify
         /// Create slug from input
         /// </summary>
         /// <param name="input"></param>
-        /// <returns></returns>
+        /// <returns>slug made of string or empty string if null or empty string passed</returns>
         public string Slugify(ReadOnlySpan<char> input)
         {
+            if (input.IsEmpty)
+            {
+                return string.Empty;
+            }
+
             char[]? buffer = null;
             try
             {
@@ -85,6 +90,11 @@ namespace ScuroGuardiano.Slugify
 
         }
 
+        /// <summary>
+        /// Create slug from input, on .NET 11 version it basically call <see cref="Slugify(ReadOnlySpan{char})"/>
+        /// </summary>
+        /// <param name="input"></param>
+        /// <returns>slug made of string or empty string if null or empty string passed</returns>
         public string Slugify(string? input) =>
             string.IsNullOrEmpty(input) ? "" : Slugify(input.AsSpan());
 #else
@@ -92,9 +102,14 @@ namespace ScuroGuardiano.Slugify
         /// Create slug from input
         /// </summary>
         /// <param name="input"></param>
-        /// <returns></returns>
+        /// <returns>slug made of string or empty string if null or empty string passed</returns>
         public string Slugify(ReadOnlySpan<char> input)
         {
+            if (input.IsEmpty)
+            {
+                return string.Empty;
+            }
+
             char[]? buffer = null;
             try
             {
@@ -112,9 +127,9 @@ namespace ScuroGuardiano.Slugify
         }
 
         /// <summary>
-        /// Create slug from input.
+        /// Create slug from input
         /// </summary>
-        /// <param name="input">Input string</param>
+        /// <param name="input"></param>
         /// <returns>slug made of string or empty string if null or empty string passed</returns>
         public string Slugify(string? input)
         {
@@ -198,7 +213,10 @@ namespace ScuroGuardiano.Slugify
 #endif
                 {
                     buffer[i] = Replacement;
+                    continue;
                 }
+
+                buffer[i] = c;
             }
 
             return buffer.Length;
