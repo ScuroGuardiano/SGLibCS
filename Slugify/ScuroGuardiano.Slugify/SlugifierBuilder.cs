@@ -42,7 +42,20 @@ namespace ScuroGuardiano.Slugify
         }
 
         /// <summary>
-        /// Disable trimming spaces at the start and the end or text to slugify
+        /// <para>
+        /// Disable trimming white spaces at the start and the end or text to slugify.
+        /// </para>
+        /// <para>
+        /// Please note that unless your <see cref="WithAllowedCharacters"/> contains given white space,
+        /// without call to <see cref="WithoutRemovingLeadingReplacements"/> and <see cref="WithoutRemovingTrailingReplacements"/>
+        /// result will be trimmed anyways. The reason is that by default spaces are replaced with <see cref="ReplaceWith"/>.
+        /// </para>
+        /// <para>
+        /// Example: <c>"  Bob " -> "--bob-" -> [Replacement trim] -> "bob"</c>
+        /// </para>
+        /// <para>
+        /// Also if you enable <see cref="CollapseReplacement"/>, then spaces will get collapsed to single replacement char
+        /// </para>
         /// </summary>
         /// <returns></returns>
         public SlugifierBuilder NoTrim()
@@ -68,18 +81,12 @@ namespace ScuroGuardiano.Slugify
         /// <returns></returns>
         public SlugifierBuilder WithAllowedCharacters(ReadOnlySpan<char> allowedCharacters)
         {
-            _allowedCharacters = allowedCharacters.ToString();
-            return this;
-        }
+            if (allowedCharacters.IsEmpty)
+            {
+                throw new ArgumentException("Allowed characters cannot be null or empty", nameof(allowedCharacters));
+            }
 
-        /// <summary>
-        /// Sets which characters are allowed
-        /// </summary>
-        /// <param name="allowedCharacters"></param>
-        /// <returns></returns>
-        public SlugifierBuilder WithAllowedCharacters(string allowedCharacters)
-        {
-            _allowedCharacters = allowedCharacters;
+            _allowedCharacters = allowedCharacters.ToString();
             return this;
         }
 
@@ -109,13 +116,12 @@ namespace ScuroGuardiano.Slugify
         /// <returns></returns>
         public Slugifier Build()
         {
-            return new Slugifier()
+            return new Slugifier(_allowedCharacters)
             {
                 CollapseReplacement = _collapseReplacement,
                 Trim = _trim,
                 ConvertToLowercase = _convertToLowercase,
                 Replacement = _replacement,
-                AllowedCharacters = _allowedCharacters,
                 RemoveLeadingReplacement = _removeLeadingReplacements,
                 RemoveTrailingReplacement = _removeTrailingReplacements
             };
