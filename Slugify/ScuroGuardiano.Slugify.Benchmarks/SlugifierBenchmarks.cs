@@ -3,7 +3,7 @@ using BenchmarkDotNet.Attributes;
 namespace ScuroGuardiano.Slugify.Benchmarks;
 
 [MemoryDiagnoser]
-[HideColumns("Arguments, RatioSD")]
+[HideColumns("Arguments", "RatioSD", "Error", "Stdev")]
 public class SlugifierBenchmarks
 {
     private const string Short = "  Co tam mordo?  ";

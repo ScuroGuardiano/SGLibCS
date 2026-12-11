@@ -10,6 +10,7 @@ var config = DefaultConfig.Instance
         .AsBaseline())
     .AddJob(Job.Default
         .WithId("net11.0")
-        .WithArguments([new MsBuildArgument("/p:SlugifyTfm=net11.0")]));
+        .WithArguments([new MsBuildArgument("/p:SlugifyTfm=net11.0")]))
+    .HideColumns("Arguments", "RatioSD", "Error", "StdDev");
 
 BenchmarkRunner.Run<SlugifierBenchmarks>(config);
