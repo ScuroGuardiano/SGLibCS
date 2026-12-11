@@ -259,16 +259,6 @@ namespace ScuroGuardiano.Slugify
             return written;
         }
 
-        // All below bulshiterry is worth nothing on small inputs and something on large inputs, which are unlikely for this library. Cool.
-        /*
-           | Method                          | Job            | Arguments                    | Mean         | Error       | StdDev      | Ratio | Gen0     | Gen1     | Gen2     | Allocated | Alloc Ratio |
-           |-------------------------------- |--------------- |----------------------------- |-------------:|------------:|------------:|------:|---------:|---------:|---------:|----------:|------------:|
-           | CreateLongWithNormalization     | net11.0        | /p:SlugifyTfm=net11.0        |     811.6 ns |     2.85 ns |     2.53 ns |  1.02 |   0.0162 |        - |        - |     824 B |        0.87 |
-           | CreateLongWithNormalization     | netstandard2.1 | /p:SlugifyTfm=netstandard2.1 |     794.5 ns |     3.23 ns |     3.02 ns |  1.00 |   0.0181 |        - |        - |     944 B |        1.00 |
-           |                                 |                |                              |              |             |             |       |          |          |          |           |             |
-           | CreateVeryLongWithNormalization | net11.0        | /p:SlugifyTfm=net11.0        | 560,715.0 ns | 3,477.11 ns | 3,252.49 ns |  0.90 | 143.5547 | 141.6016 | 141.6016 |  585933 B |        0.60 |
-           | CreateVeryLongWithNormalization | netstandard2.1 | /p:SlugifyTfm=netstandard2.1 | 626,528.5 ns | 6,212.78 ns | 5,811.44 ns |  1.00 | 251.9531 | 250.0000 | 250.0000 |  968891 B |        1.00 |
-        */
 #if NET10_0_OR_GREATER
         private int FoldToASCII(ReadOnlySpan<char> input, out char[] output)
         {

@@ -36,7 +36,7 @@ Apache Lucene's `ASCIIFolder` was used to achieve it.
 > - it doesn't support other alphabets than Latin-based.
 > - it can emit multiple replacements for surrogate-pairs like emoji, won't fix it.
 >   I ain't gonna study Unicode and spend CPU cycles to fix minor inconvenience,
->   that won't be a problem with `CollapseReplacements`.
+>   that won't be a problem with `CollapseReplacement`.
 
 <details>
 

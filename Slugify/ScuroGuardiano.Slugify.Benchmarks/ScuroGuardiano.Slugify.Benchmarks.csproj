@@ -15,6 +15,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\ScuroGuardiano.Slugify\ScuroGuardiano.Slugify.csproj" ReferenceOutputAssembly="false" />
         <Reference Include="ScuroGuardiano.Slugify">
             <HintPath>..\ScuroGuardiano.Slugify\bin\$(Configuration)\$(SlugifyTfm)\ScuroGuardiano.Slugify.dll</HintPath>
         </Reference>

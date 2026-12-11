@@ -11,7 +11,8 @@
         <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
         <RepositoryUrl>https://github.com/ScuroGuardiano/SGLibCS/tree/master/Slugify</RepositoryUrl>
         <PackageProjectUrl>https://github.com/ScuroGuardiano/SGLibCS/tree/master/Slugify</PackageProjectUrl>
-
+        <IsAotCompatible Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">true</IsAotCompatible>
+        
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageTags>slug;slugify</PackageTags>
 
