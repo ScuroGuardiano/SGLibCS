@@ -116,13 +116,12 @@ namespace ScuroGuardiano.Slugify
         /// <returns></returns>
         public Slugifier Build()
         {
-            return new Slugifier()
+            return new Slugifier(_allowedCharacters)
             {
                 CollapseReplacement = _collapseReplacement,
                 Trim = _trim,
                 ConvertToLowercase = _convertToLowercase,
                 Replacement = _replacement,
-                AllowedCharacters = _allowedCharacters,
                 RemoveLeadingReplacement = _removeLeadingReplacements,
                 RemoveTrailingReplacement = _removeTrailingReplacements
             };

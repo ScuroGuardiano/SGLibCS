@@ -3,16 +3,21 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <TargetFramework>net11.0</TargetFramework>
+        <SlugifyTfm Condition="'$(SlugifyTfm)' == ''">net11.0</SlugifyTfm>
+        <OutputPath>bin\$(Configuration)\$(TargetFramework)\$(SlugifyTfm)\</OutputPath>
+        <IntermediateOutputPath>obj\$(Configuration)\$(TargetFramework)\$(SlugifyTfm)\</IntermediateOutputPath>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
     </PropertyGroup>
 
     <ItemGroup>
-      <PackageReference Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
+        <PackageReference Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\ScuroGuardiano.Slugify\ScuroGuardiano.Slugify.csproj" />
+        <Reference Include="ScuroGuardiano.Slugify">
+            <HintPath>..\ScuroGuardiano.Slugify\bin\$(Configuration)\$(SlugifyTfm)\ScuroGuardiano.Slugify.dll</HintPath>
+        </Reference>
     </ItemGroup>
 
 </Project>
