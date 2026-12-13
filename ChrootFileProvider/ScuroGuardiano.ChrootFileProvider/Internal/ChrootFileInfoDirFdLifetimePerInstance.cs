@@ -20,44 +20,39 @@ internal class ChrootFileInfoDirFdLifetimePerInstance : IFileInfo
 
         Exists = true;
         IsDirectory = (fileStats.stx_mode &  S_IFMT ) == S_IFDIR;
-        Length = (long)fileStats.stx_size;
-        Name = Path.GetFileName(subPath);
+        Length = IsDirectory ? -1 : (long)fileStats.stx_size;
+        Name = Path.GetFileName(Path.TrimEndingDirectorySeparator(subPath));
         LastModified = fileStats.stx_mtime.ToDateTimeOffset();
     }
 
 
     public Stream CreateReadStream()
     {
+        if (IsDirectory)
+        {
+            throw new InvalidOperationException();
+        }
+
         open_how how = new open_how
         {
             flags = (uint)(O_RDONLY | O_CLOEXEC | O_NONBLOCK),
             resolve = RESOLVE_IN_ROOT | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_XDEV
         };
 
-        unsafe
+        var fileHandle = _rootDirHandle.OpenAt2(_subpathBytes, how);
+
+        try
         {
-            fixed (byte* subpathPtr = _subpathBytes)
+            if (fileHandle.Type != FileHandleType.RegularFile)
             {
-                var fileFd = openat2((int)_rootDirHandle.DangerousGetHandle(), subpathPtr, &how, sizeof(open_how));
-
-                for (int i = 0; i < 3 && fileFd < 0 && (errno == EAGAIN || errno == EINTR); i++)
-                {
-                    fileFd = openat2((int)_rootDirHandle.DangerousGetHandle(), subpathPtr, &how, sizeof(open_how));
-                }
-
-                if (fileFd < 0)
-                {
-                    ChrootFileProvider.ThrowError(errno);
-                }
-
-                var handle = new SafeFileHandle(fileFd, true);
-                if (handle.Type != FileHandleType.RegularFile)
-                {
-                    throw new FileNotFoundException();
-                }
-
-                return new FileStream(handle, FileAccess.Read);
+                throw new FileNotFoundException();
             }
+            return new FileStream(fileHandle, FileAccess.Read);
+        }
+        catch
+        {
+            fileHandle.Dispose();
+            throw;
         }
     }
 

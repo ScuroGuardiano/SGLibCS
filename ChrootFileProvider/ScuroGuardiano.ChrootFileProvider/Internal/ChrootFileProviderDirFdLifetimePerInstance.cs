@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Win32.SafeHandles;
@@ -14,23 +13,12 @@ internal class ChrootFileProviderDirFdLifetimePerInstance : ChrootFileProvider
 
     public ChrootFileProviderDirFdLifetimePerInstance(string rootPath)
     {
-        var rootPathBytes = new byte[Encoding.UTF8.GetByteCount(rootPath) + 1];
-        var encoded = Encoding.UTF8.GetBytes(rootPath, rootPathBytes);
-        rootPathBytes[encoded] = 0;
-
-        unsafe
+        if (string.IsNullOrWhiteSpace(rootPath) || rootPath.Contains('\0'))
         {
-            fixed (byte* rootPathPtr = rootPathBytes)
-            {
-                var dirFd = open(rootPathPtr, O_DIRECTORY | O_CLOEXEC | O_PATH);
-                if (dirFd < 0)
-                {
-                    ThrowError(errno);
-                }
-
-                _rootDirHandle = new SafeFileHandle(dirFd, true);
-            }
+            throw new ArgumentException("Path is invalid", nameof(rootPath));
         }
+
+        _rootDirHandle = SafeFileHandle.Open(rootPath, O_DIRECTORY | O_CLOEXEC | O_PATH);
     }
 
     public override IDirectoryContents GetDirectoryContents(string subpath)
@@ -61,47 +49,21 @@ internal class ChrootFileProviderDirFdLifetimePerInstance : ChrootFileProvider
             resolve = RESOLVE_IN_ROOT | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_XDEV
         };
 
-        unsafe
+        int fileFd = _rootDirHandle.UnsafeOpenAt2(subpathBytes, how);
+        try
         {
-            fixed (byte* subpathPtr = subpathBytes)
+            if (fileFd < 0)
             {
-                int fileFd;
-                bool refIncrementSuccess = false;
-                try
-                {
-                    _rootDirHandle.DangerousAddRef(ref refIncrementSuccess);
+                return HandleError(-fileFd);
+            }
 
-                    if (!refIncrementSuccess)
-                    {
-                        throw new IOException("Invalid rootdir handle");
-                    }
-
-                    var rootDirFd = (int)_rootDirHandle.DangerousGetHandle();
-                    fileFd = openat2(rootDirFd, subpathPtr, &how, sizeof(open_how));
-
-                    for (int i = 0; i < 3 && fileFd < 0 && (errno == EAGAIN || errno == EINTR); i++)
-                    {
-                        fileFd = openat2(rootDirFd, subpathPtr, &how, sizeof(open_how));
-                    }
-                }
-                finally
-                {
-                    if (refIncrementSuccess)
-                    {
-                        _rootDirHandle.DangerousRelease();
-                    }
-                }
-
-                if (fileFd < 0)
-                {
-                    return HandleError(errno);
-                }
-
+            unsafe
+            {
                 byte zero = 0; // empty path xd
                 statx fileStats = new statx();
                 var ret = statx(fileFd, &zero, AT_EMPTY_PATH, STATX_TYPE | STATX_MTIME | STATX_SIZE, &fileStats);
+
                 var error = errno; // next function call can change errno
-                close(fileFd);
 
                 if (ret < 0)
                 {
@@ -114,6 +76,13 @@ internal class ChrootFileProviderDirFdLifetimePerInstance : ChrootFileProvider
                 }
 
                 return new ChrootFileInfoDirFdLifetimePerInstance(_rootDirHandle, subpath, subpathBytes, in fileStats);
+            }
+        }
+        finally
+        {
+            if (fileFd >= 0)
+            {
+                close(fileFd);
             }
         }
     }
