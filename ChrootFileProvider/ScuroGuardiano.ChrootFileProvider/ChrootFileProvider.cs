@@ -1,13 +1,8 @@
-﻿using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using System.Text;
+﻿using System.Runtime.InteropServices;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Primitives;
-using Microsoft.Win32.SafeHandles;
 using ScuroGuardiano.ChrootFileProvider.Internal;
-using ScuroGuardiano.LibC;
 using static ScuroGuardiano.LibC.LibC;
-using statx = ScuroGuardiano.LibC.statx;
 
 namespace ScuroGuardiano.ChrootFileProvider;
 

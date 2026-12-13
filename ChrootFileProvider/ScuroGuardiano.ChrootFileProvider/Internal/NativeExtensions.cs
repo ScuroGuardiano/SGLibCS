@@ -12,18 +12,14 @@ internal static class NativeExtensions
     {
         internal DateTimeOffset ToDateTimeOffset()
         {
-            checked
+            var minValue = DateTimeOffset.MinValue.ToUnixTimeSeconds();
+            var maxValue = DateTimeOffset.MaxValue.ToUnixTimeSeconds();
+            if (ts.tv_sec < minValue || ts.tv_sec > maxValue)
             {
-                var millis = ts.tv_sec * 1000 + ts.tv_nsec / 1_000_000;
-                var minValue = DateTimeOffset.MinValue.ToUnixTimeMilliseconds();
-                var maxValue = DateTimeOffset.MaxValue.ToUnixTimeMilliseconds();
-                if (millis < minValue || millis > maxValue)
-                {
-                    millis = 0;
-                }
-
-                return DateTimeOffset.FromUnixTimeMilliseconds(millis);
+                return DateTimeOffset.FromUnixTimeSeconds(0);
             }
+
+            return DateTimeOffset.FromUnixTimeSeconds(ts.tv_sec);
         }
     }
 

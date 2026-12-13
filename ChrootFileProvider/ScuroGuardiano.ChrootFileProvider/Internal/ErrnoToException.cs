@@ -7,6 +7,6 @@ internal static class ErrnoToException
     public static void ThrowErrnoException(int errorCode)
     {
         // TODO: do better mapping
-        throw new IOException($"An error occured: {errorCode}, {Marshal.GetPInvokeErrorMessage(errorCode)}");
+        throw new IOException($"An error occurred: {errorCode}, {Marshal.GetPInvokeErrorMessage(errorCode)}");
     }
 }
