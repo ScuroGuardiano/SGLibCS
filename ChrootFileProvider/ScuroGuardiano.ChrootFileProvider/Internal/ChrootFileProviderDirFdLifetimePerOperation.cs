@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Win32.SafeHandles;
@@ -20,11 +21,11 @@ internal class ChrootFileProviderDirFdLifetimePerOperation : ChrootFileProvider
 
         _rootDirPathBytes = pathBytes;
 
-
         // To match the behaviour of provider with lifetime per instance.
         // Open will throw if dir does not exists, failing in constructor.
         // Why this way? Coz I am lazy!
-        using var rootDirHandle = SafeFileHandle.Open(_rootDirPathBytes, O_PATH | O_DIRECTORY | O_CLOEXEC);
+        var how = Options.CreateOpenHowForRootDirectory();
+        using var rootDirHandle = FileOpener.OpenAtCwd(_rootDirPathBytes, in how);
     }
 
     public override IFileInfo GetFileInfo(string subpath)
@@ -35,18 +36,30 @@ internal class ChrootFileProviderDirFdLifetimePerOperation : ChrootFileProvider
             return new NotFoundFileInfo(subpath ?? string.Empty);
         }
 
-        using var rootDirHandle = SafeFileHandle.Open(_rootDirPathBytes, O_DIRECTORY | O_CLOEXEC | O_PATH, throwOnNotFound: false);
-
-        if (rootDirHandle is null)
+        var how = Options.CreateOpenHowForRootDirectory();
+        if (FileOpener.TryOpenAtCwd(_rootDirPathBytes, how, out SafeFileHandle? handle, out var error))
         {
-            return new NotFoundFileInfo(subpath);
+            using var rootDirHandle = handle;
+            return GetFileInfoCore(rootDirHandle, subpath);
         }
 
-        return GetFileInfoCore(rootDirHandle, subpath);
+        if (error == ENOENT || error == ENOTDIR || error == EPERM || error == EACCES || error == ELOOP)
+        {
+            return new NotFoundFileInfo(subpath ?? string.Empty);
+        }
+
+        ErrnoToException.ThrowErrnoException(error);
+        throw new UnreachableException();
     }
 
     private protected override IFileInfo CreateFileInfoCore(string subPath, byte[] subpathBytes, ref readonly statx fileStats)
-        => new ChrootFileInfoDirFdLifetimePerOperation(_rootDirPathBytes, subPath, subpathBytes, in fileStats);
+    {
+        return new ChrootFileInfoDirFdLifetimePerOperation(_rootDirPathBytes, subPath, subpathBytes, in fileStats)
+        {
+            Options = Options,
+            FileOpener = FileOpener
+        };
+    }
 
     public override void Dispose()
     { }

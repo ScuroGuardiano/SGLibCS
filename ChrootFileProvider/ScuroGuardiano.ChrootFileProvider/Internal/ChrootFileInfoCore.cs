@@ -25,6 +25,9 @@ internal closed class ChrootFileInfoCore : IFileInfo
     public string Name { get; }
     public string? PhysicalPath => null;
 
+    internal required TinCanOpener FileOpener { get; init; }
+    internal required ReadonlyOptions Options { get; init; }
+
     private protected Stream CreateReadStreamCore(SafeFileHandle rootDirHandle, byte[] subpathBytes)
     {
         if (IsDirectory)
@@ -32,14 +35,20 @@ internal closed class ChrootFileInfoCore : IFileInfo
             throw new InvalidOperationException();
         }
 
-        open_how how = new open_how
+        var fd = FileOpener.UnsafeOpenAt2(rootDirHandle, subpathBytes, Options.CreateOpenHowForFileStream());
+
+        if (fd < 0)
         {
-            flags = (uint)(O_RDONLY | O_CLOEXEC | O_NONBLOCK),
-            resolve = RESOLVE_IN_ROOT | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_XDEV
-        };
+            var err = -fd;
+            if (err == EAGAIN && Options.ReturnNotFoundAfterFailedEgainRetries)
+            {
+                throw new FileNotFoundException();
+            }
 
-        var fileHandle = rootDirHandle.OpenAt2(subpathBytes, how);
+            ErrnoToException.ThrowErrnoException(-fd);
+        }
 
+        SafeFileHandle fileHandle = new(fd, true);
         try
         {
             if (fileHandle.Type != FileHandleType.RegularFile)

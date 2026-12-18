@@ -1,3 +1,5 @@
+using ScuroGuardiano.LibC;
+
 namespace ScuroGuardiano.ChrootFileProvider.Internal;
 
 internal sealed class ReadonlyOptions
@@ -24,4 +26,5 @@ internal sealed class ReadonlyOptions
     public int MaxDirectoryUpSegments { get; }
 
     public static readonly ReadonlyOptions Default = new(new ChrootFileProviderOptions());
+
 }

@@ -13,7 +13,8 @@ internal class ChrootFileProviderDirFdLifetimePerInstance : ChrootFileProvider
     public ChrootFileProviderDirFdLifetimePerInstance(string rootPath)
     {
         var fullPath = ValidateAndNormalizeRootPath(rootPath);
-        _rootDirHandle = SafeFileHandle.Open(fullPath, O_DIRECTORY | O_CLOEXEC | O_PATH);
+        var how = Options.CreateOpenHowForRootDirectory();
+        _rootDirHandle = FileOpener.OpenAtCwd(fullPath.ToNullTerminatedUTF8ByteArray(), in how);
     }
 
     public override IFileInfo GetFileInfo(string subpath)
@@ -28,7 +29,13 @@ internal class ChrootFileProviderDirFdLifetimePerInstance : ChrootFileProvider
     }
 
     private protected override IFileInfo CreateFileInfoCore(string subPath, byte[] subpathBytes, ref readonly statx fileStats)
-        => new ChrootFileInfoDirFdLifetimePerInstance(_rootDirHandle, subPath, subpathBytes, in fileStats);
+    {
+        return new ChrootFileInfoDirFdLifetimePerInstance(_rootDirHandle, subPath, subpathBytes, in fileStats)
+        {
+            Options =  Options,
+            FileOpener = FileOpener,
+        };
+    }
 
     public override void Dispose()
     {

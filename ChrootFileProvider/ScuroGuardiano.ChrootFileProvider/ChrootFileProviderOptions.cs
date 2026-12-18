@@ -102,7 +102,7 @@ public sealed class ChrootFileProviderOptions
 
     /// <summary>
     /// <para>
-    /// Limit on how many <c>..</c> segments can be in a path. Default: <c>8</c>
+    /// Limit on how many <c>..</c> segments can be in a path. Set negative value to disable this. Default: <c>8</c>
     /// </para>
     /// <para>
     /// Why? Linux kernel has to check every <c>/..</c> which can be costly and it makes window for collisions with rename

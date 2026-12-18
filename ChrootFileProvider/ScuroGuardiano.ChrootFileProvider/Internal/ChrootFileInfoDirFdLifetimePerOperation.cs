@@ -27,8 +27,8 @@ internal sealed class ChrootFileInfoDirFdLifetimePerOperation : ChrootFileInfoCo
             throw new InvalidOperationException();
         }
 
-        using var dirHandle = SafeFileHandle.Open(_rootDirPathBytes, O_PATH | O_DIRECTORY | O_CLOEXEC);
+        var how = Options.CreateOpenHowForRootDirectory();
+        using var dirHandle = FileOpener.OpenAtCwd(_rootDirPathBytes, in how);
         return CreateReadStreamCore(dirHandle, _subpathBytes);
     }
 }
-

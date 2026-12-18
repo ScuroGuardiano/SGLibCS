@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Primitives;
@@ -23,34 +24,6 @@ namespace ScuroGuardiano.ChrootFileProvider;
 /// </summary>
 public closed class ChrootFileProvider : IFileProvider, IDisposable
 {
-    /// <summary>
-    /// Creates file provider with provided root directory path and strategy.
-    /// </summary>
-    /// <param name="rootDirectory">Root directory. If provided as a relative path it will be resolved against current working directory</param>
-    /// <param name="strategy">Strategy determining when to resolve root dir. Refer to <see cref="ChrootRootDirectoryStrategy"/> documentation for more details</param>
-    /// <returns></returns>
-    /// <exception cref="ArgumentOutOfRangeException">Provider stategy is out of  <see cref="ChrootRootDirectoryStrategy"/> enum's range</exception>
-    [Obsolete("Use ChrootFileProvider.Create(string, ChrootFileProviderOptions) instead)")]
-    public static ChrootFileProvider Create(string rootDirectory, ChrootRootDirectoryStrategy strategy = ChrootRootDirectoryStrategy.ResolveAtOperation)
-    {
-        return strategy switch
-        {
-            ChrootRootDirectoryStrategy.ResolveAtOperation
-                => new ChrootFileProviderDirFdLifetimePerOperation(rootDirectory)
-                {
-                    Options = ReadonlyOptions.Default
-                },
-
-            ChrootRootDirectoryStrategy.ResolveOncePerInstance
-                => new ChrootFileProviderDirFdLifetimePerInstance(rootDirectory)
-                {
-                    Options = ReadonlyOptions.Default
-                },
-
-            _ => throw new ArgumentOutOfRangeException(nameof(strategy), strategy, null)
-        };
-    }
-
     public static ChrootFileProvider Create(string rootDirectory)
         => Create(rootDirectory, ReadonlyOptions.Default);
 
@@ -64,13 +37,15 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
             ChrootRootDirectoryStrategy.ResolveAtOperation
                 => new ChrootFileProviderDirFdLifetimePerOperation(rootDirectory)
                 {
-                    Options = options
+                    Options = options,
+                    FileOpener = new TinCanOpener(options.RetriesOnEgain, options.DelayBetweenRetries)
                 },
 
             ChrootRootDirectoryStrategy.ResolveOncePerInstance
                 => new ChrootFileProviderDirFdLifetimePerInstance(rootDirectory)
                 {
-                    Options = options
+                    Options = options,
+                    FileOpener = new TinCanOpener(options.RetriesOnEgain, options.DelayBetweenRetries)
                 },
 
             _ => throw new ArgumentOutOfRangeException(nameof(options.Strategy), options.Strategy, null)
@@ -88,7 +63,10 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
 
     public abstract void Dispose();
 
-    private static IFileInfo HandleError(int errorCode, string subpath)
+    private protected ReadonlyOptions Options { get; private init; } = null!;
+    private protected TinCanOpener FileOpener { get; private init; } = null!;
+
+    private IFileInfo HandleError(int errorCode, string subpath)
     {
         // Clanker (Claude) wrote wrapper for a libc in a way that FUCKS ME IN THE ASS
         // and I can't use it in a switch statement or expression in a normal way
@@ -114,28 +92,54 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
             return new NotFoundFileInfo(subpath);
         }
 
+        if (Options.ReturnNotFoundAfterFailedEgainRetries && errorCode == EAGAIN)
+        {
+            return new NotFoundFileInfo(subpath);
+        }
+
         ErrnoToException.ThrowErrnoException(errorCode);
         throw new UnreachableException();
     }
 
-    private protected ReadonlyOptions Options { get; init; } = null!;
 
     private protected bool ValidateSubpath(string subpath)
-        => !(string.IsNullOrWhiteSpace(subpath) || subpath.Contains('\0'));
+    {
+        return !(string.IsNullOrWhiteSpace(subpath) || subpath.Contains('\0'))
+               && Encoding.UTF8.GetByteCount(subpath) < 4096 // Max path lenght on Linux
+               && !ExceedsBackSegmentsLimit(subpath);
+    }
+
+    private bool ExceedsBackSegmentsLimit(string subpath)
+    {
+        if (Options.MaxDirectoryUpSegments < 0)
+        {
+            return false;
+        }
+
+        // return subpath.Split('/').Count(segment => segment == "..") > Options.MaxDirectoryUpSegments;
+
+        var subpathSpan = subpath.AsSpan();
+        using var subpathEnumerator = subpathSpan.Split('/');
+
+        int c = 0;
+        foreach (var segmentRange in subpathEnumerator)
+        {
+            var segment = subpathSpan[segmentRange];
+            c += segment is ".." ? 1 : 0;
+            if (c > Options.MaxDirectoryUpSegments)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private protected IFileInfo GetFileInfoCore(SafeFileHandle rootDirHandle, string subpath)
     {
-        var subpathBytes = new byte[Encoding.UTF8.GetByteCount(subpath) + 1];
-        var encoded = Encoding.UTF8.GetBytes(subpath, subpathBytes);
-        subpathBytes[encoded] = 0;
+        var subpathBytes = subpath.ToNullTerminatedUTF8ByteArray();
+        int fileFd = FileOpener.UnsafeOpenAt2(rootDirHandle, subpathBytes, Options.CreateOpenHowForFileInfo());
 
-        open_how how = new open_how
-        {
-            flags = (uint)(O_PATH | O_CLOEXEC),
-            resolve = RESOLVE_IN_ROOT | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_XDEV
-        };
-
-        int fileFd = rootDirHandle.UnsafeOpenAt2(subpathBytes, how);
         try
         {
             if (fileFd < 0)

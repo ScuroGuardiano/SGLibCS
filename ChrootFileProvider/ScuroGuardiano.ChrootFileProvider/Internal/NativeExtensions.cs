@@ -29,120 +29,76 @@ internal static class NativeExtensions
         }
     }
 
-    extension(SafeFileHandle fileHandle)
+    extension(string str)
     {
-        private static unsafe int UnsafeOpenAt2Core(int dirFd, byte* nullTerminatedSubpath, open_how* how,
-            int retries = 3)
+        public byte[] ToNullTerminatedUTF8ByteArray()
         {
-            var fileFd = openat2(dirFd, nullTerminatedSubpath, how, sizeof(open_how));
-            var lastError = errno;
+            var bytes = new byte[Encoding.UTF8.GetByteCount(str) + 1];
+            var encoded = Encoding.UTF8.GetBytes(str);
+            bytes[encoded.Length] = 0;
 
-            int i = 0;
-            while (fileFd < 0 && (lastError == EINTR || (lastError == EAGAIN && i < retries)))
-            {
-                i += lastError == EINTR ? 0 : 1;
-                fileFd = openat2(dirFd, nullTerminatedSubpath, how, sizeof(open_how));
-                lastError = errno;
-            }
-
-            if (fileFd < 0)
-            {
-                return lastError <= 0 ? -EIO : -lastError;
-            }
-            return fileFd;
+            return bytes;
         }
+    }
 
-        internal static SafeFileHandle Open(string path, int flags, int retries = 3)
-            => SafeFileHandle.Open(path, flags, true, retries)!;
-
-        internal static SafeFileHandle? Open(string path, int flags, bool throwOnNotFound, int retries = 3)
+    extension(ReadonlyOptions options)
+    {
+        internal open_how CreateOpenHowForFileInfo()
         {
-            var pathBytes = new byte[Encoding.UTF8.GetByteCount(path) + 1];
-            var encoded = Encoding.UTF8.GetBytes(path, pathBytes);
-            pathBytes[encoded] = 0;
-
-            return SafeFileHandle.Open(pathBytes, flags, throwOnNotFound, retries);
-        }
-
-        internal static SafeFileHandle Open(ReadOnlySpan<byte> nullTerminatedPath, int flags, int retries = 3)
-            => SafeFileHandle.Open(nullTerminatedPath, flags, true, retries)!;
-
-        internal static unsafe SafeFileHandle? Open(ReadOnlySpan<byte> nullTerminatedPath, int flags, bool throwOnNotFound, int retries = 3)
-        {
-
-            if (nullTerminatedPath.IsEmpty || nullTerminatedPath[^1] != 0)
-            {
-                throw new ArgumentException("Subpath is not null terminated", nameof(nullTerminatedPath));
-            }
-
             open_how how = new()
             {
-                flags = (uint)flags,
+                flags = (uint)(O_PATH | O_CLOEXEC),
+                resolve = RESOLVE_IN_ROOT | RESOLVE_NO_MAGICLINKS
+            };
+
+            if (options.DisallowCrossMounts)
+            {
+                how.resolve |= RESOLVE_NO_XDEV;
+            }
+
+            if (options.ResolveNoSymlinks)
+            {
+                how.resolve |= RESOLVE_NO_SYMLINKS;
+            }
+
+            return how;
+        }
+
+        internal open_how CreateOpenHowForRootDirectory()
+        {
+            open_how how = new()
+            {
+                flags = (uint)(O_PATH | O_CLOEXEC | O_DIRECTORY),
                 resolve = RESOLVE_NO_MAGICLINKS
             };
 
-            fixed (byte* subpathPtr = nullTerminatedPath)
+            if (!options.AllowSymlinkForRootDirectory)
             {
-                var fd = SafeFileHandle.UnsafeOpenAt2Core(AT_FDCWD, subpathPtr, &how, retries);
-                var err = -fd;
-
-                if (fd < 0)
-                {
-                    if (!throwOnNotFound && (err == ENOENT || err == ENOTDIR))
-                    {
-                        return null;
-                    }
-                    ErrnoToException.ThrowErrnoException(err);
-                }
-
-                return new SafeFileHandle(fd, true);
+                how.flags |= (uint)O_NOFOLLOW;
             }
+
+            return how;
         }
 
-        /// <summary>
-        /// Calls openat2 with retries on EAGAIN or EINTR
-        /// </summary>
-        /// <param name="nullTerminatedSubpath">UTF-8 byte array with null termination</param>
-        /// <param name="how"></param>
-        /// <param name="retries">How many times to retry on EAGAIN</param>
-        /// <returns>Positive file descriptor or negative error code</returns>
-        /// <exception cref="ArgumentException"></exception>
-        internal unsafe int UnsafeOpenAt2(ReadOnlySpan<byte> nullTerminatedSubpath, open_how how, int retries = 3)
+        internal open_how CreateOpenHowForFileStream()
         {
-            if (nullTerminatedSubpath.IsEmpty || nullTerminatedSubpath[^1] != 0)
+            open_how how = new()
             {
-                throw new ArgumentException("Subpath is not null terminated", nameof(nullTerminatedSubpath));
+                flags = (uint)(O_RDONLY | O_CLOEXEC | O_NONBLOCK),
+                resolve = RESOLVE_IN_ROOT | RESOLVE_NO_MAGICLINKS
+            };
+
+            if (options.DisallowCrossMounts)
+            {
+                how.resolve |= RESOLVE_NO_XDEV;
             }
 
-            bool refIncrementSuccess = false;
-
-            fixed (byte* subpathPtr = nullTerminatedSubpath)
+            if (options.ResolveNoSymlinks)
             {
-                try
-                {
-                    fileHandle.DangerousAddRef(ref refIncrementSuccess);
-                    int dirFd = fileHandle.DangerousGetHandle().ToInt32();
-                    return SafeFileHandle.UnsafeOpenAt2Core(dirFd, subpathPtr, &how, retries);
-                }
-                finally
-                {
-                    if (refIncrementSuccess)
-                    {
-                        fileHandle.DangerousRelease();
-                    }
-                }
-            }
-        }
-
-        internal SafeFileHandle OpenAt2(ReadOnlySpan<byte> nullTerminatedSubpath, open_how how, int retries = 3)
-        {
-            var fd = fileHandle.UnsafeOpenAt2(nullTerminatedSubpath, how, retries);
-            if (fd < 0)
-            {
-                ErrnoToException.ThrowErrnoException(-fd);
+                how.resolve |= RESOLVE_NO_SYMLINKS;
             }
 
-            return new SafeFileHandle(fd, true);
+            return how;
         }
     }
 }
