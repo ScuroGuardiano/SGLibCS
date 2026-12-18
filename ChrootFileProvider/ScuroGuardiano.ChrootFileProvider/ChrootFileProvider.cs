@@ -29,18 +29,51 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
     /// <param name="rootDirectory">Root directory. If provided as a relative path it will be resolved against current working directory</param>
     /// <param name="strategy">Strategy determining when to resolve root dir. Refer to <see cref="ChrootRootDirectoryStrategy"/> documentation for more details</param>
     /// <returns></returns>
-    /// <exception cref="ArgumentOutOfRangeException">Provider stategy is out of <see cref="ChrootRootDirectoryStrategy"/> enum's range</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Provider stategy is out of  <see cref="ChrootRootDirectoryStrategy"/> enum's range</exception>
+    [Obsolete("Use ChrootFileProvider.Create(string, ChrootFileProviderOptions) instead)")]
     public static ChrootFileProvider Create(string rootDirectory, ChrootRootDirectoryStrategy strategy = ChrootRootDirectoryStrategy.ResolveAtOperation)
     {
         return strategy switch
         {
             ChrootRootDirectoryStrategy.ResolveAtOperation
-                => new ChrootFileProviderDirFdLifetimePerOperation(rootDirectory),
+                => new ChrootFileProviderDirFdLifetimePerOperation(rootDirectory)
+                {
+                    Options = ReadonlyOptions.Default
+                },
 
             ChrootRootDirectoryStrategy.ResolveOncePerInstance
-                => new ChrootFileProviderDirFdLifetimePerInstance(rootDirectory),
+                => new ChrootFileProviderDirFdLifetimePerInstance(rootDirectory)
+                {
+                    Options = ReadonlyOptions.Default
+                },
 
             _ => throw new ArgumentOutOfRangeException(nameof(strategy), strategy, null)
+        };
+    }
+
+    public static ChrootFileProvider Create(string rootDirectory)
+        => Create(rootDirectory, ReadonlyOptions.Default);
+
+    public static ChrootFileProvider Create(string rootDirectory, ChrootFileProviderOptions options)
+        => Create(rootDirectory, new ReadonlyOptions(options));
+
+    private static ChrootFileProvider Create(string rootDirectory, ReadonlyOptions options)
+    {
+        return options.Strategy switch
+        {
+            ChrootRootDirectoryStrategy.ResolveAtOperation
+                => new ChrootFileProviderDirFdLifetimePerOperation(rootDirectory)
+                {
+                    Options = options
+                },
+
+            ChrootRootDirectoryStrategy.ResolveOncePerInstance
+                => new ChrootFileProviderDirFdLifetimePerInstance(rootDirectory)
+                {
+                    Options = options
+                },
+
+            _ => throw new ArgumentOutOfRangeException(nameof(options.Strategy), options.Strategy, null)
         };
     }
 
@@ -84,6 +117,8 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
         ErrnoToException.ThrowErrnoException(errorCode);
         throw new UnreachableException();
     }
+
+    private protected ReadonlyOptions Options { get; init; } = null!;
 
     private protected bool ValidateSubpath(string subpath)
         => !(string.IsNullOrWhiteSpace(subpath) || subpath.Contains('\0'));
