@@ -9,8 +9,27 @@ using static ScuroGuardiano.LibC.LibC;
 
 namespace ScuroGuardiano.ChrootFileProvider;
 
+/// <summary>
+/// Linux-only file provider that uses `openat2` syscall to force path traversal protection at the kernel level!
+/// <remarks>
+/// <para>
+/// Currently only <see cref="IFileProvider.GetFileInfo"/> is implemented, so it will only work in <c>.UseStaticFiles</c> middleware.
+/// </para>
+/// <para>
+/// Maybe in future version <see cref="IFileProvider.GetDirectoryContents"/> will be implemented.
+/// There are no plans to implement <see cref="IFileProvider.Watch"/> at all.
+/// </para>
+/// </remarks>
+/// </summary>
 public closed class ChrootFileProvider : IFileProvider, IDisposable
 {
+    /// <summary>
+    /// Creates file provider with provided root directory path and strategy.
+    /// </summary>
+    /// <param name="rootDirectory">Root directory. If provided as a relative path it will be resolved against current working directory</param>
+    /// <param name="strategy">Strategy determining when to resolve root dir. Refer to <see cref="ChrootRootDirectoryStrategy"/> documentation for more details</param>
+    /// <returns></returns>
+    /// <exception cref="ArgumentOutOfRangeException">Provider stategy is out of <see cref="ChrootRootDirectoryStrategy"/> enum's range</exception>
     public static ChrootFileProvider Create(string rootDirectory, ChrootRootDirectoryStrategy strategy = ChrootRootDirectoryStrategy.ResolveAtOperation)
     {
         return strategy switch
@@ -36,7 +55,7 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
 
     public abstract void Dispose();
 
-    protected IFileInfo HandleError(int errorCode, string subpath)
+    private static IFileInfo HandleError(int errorCode, string subpath)
     {
         // Clanker (Claude) wrote wrapper for a libc in a way that FUCKS ME IN THE ASS
         // and I can't use it in a switch statement or expression in a normal way

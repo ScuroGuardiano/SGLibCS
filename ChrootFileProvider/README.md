@@ -1,6 +1,8 @@
 # ChrootFileProvider made using openat2 Linux syscall
 > [!IMPORTANT]
-> It works only on Linux
+> - It works only on Linux as it uses linux-exclusive `openat2` syscall.
+> - It implements only `GetFileInfo` method, so it will only work for `.UseStaticFiles`.
+> - It uses AI generated wrapper for LibC, which is currently implemented in a questionable way, to say the least.
 
 ## Path traversal
 Path traversal is a classic, good old way to make your life miserable one day when
@@ -38,3 +40,6 @@ There is one neat resolve method called: **`RESOLVE_IN_ROOT`**. From manual:
 > restrict path resolution on a per-open basis.
 
 Amazing, this is what we want and this is what this project is using.
+
+# LICENSE
+MIT
