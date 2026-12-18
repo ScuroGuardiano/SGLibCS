@@ -8,7 +8,7 @@ namespace ScuroGuardiano.ChrootFileProvider.Internal;
 internal class ChrootFileProviderDirFdLifetimePerInstance : ChrootFileProvider
 {
     private readonly SafeFileHandle _rootDirHandle;
-    private bool _disposed = false;
+    private bool _disposed;
 
     public ChrootFileProviderDirFdLifetimePerInstance(string rootPath)
     {
@@ -20,6 +20,7 @@ internal class ChrootFileProviderDirFdLifetimePerInstance : ChrootFileProvider
     {
         if (!ValidateSubpath(subpath))
         {
+            // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
             return new NotFoundFileInfo(subpath ?? string.Empty);
         }
 

@@ -31,6 +31,7 @@ internal class ChrootFileProviderDirFdLifetimePerOperation : ChrootFileProvider
     {
         if (!ValidateSubpath(subpath))
         {
+            // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
             return new NotFoundFileInfo(subpath ?? string.Empty);
         }
 
