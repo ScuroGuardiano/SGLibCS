@@ -30,7 +30,7 @@ internal class ChrootFileProviderDirFdLifetimePerOperation : ChrootFileProvider
 
     public override IFileInfo GetFileInfo(string subpath)
     {
-        if (!ValidateSubpath(subpath))
+        if (!ValidateSubpathAndConvertToNullTerminatedByteArray(subpath, out var subpathBytes))
         {
             // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
             return new NotFoundFileInfo(subpath ?? string.Empty);
@@ -40,7 +40,7 @@ internal class ChrootFileProviderDirFdLifetimePerOperation : ChrootFileProvider
         if (FileOpener.TryOpenAtCwd(_rootDirPathBytes, how, out SafeFileHandle? handle, out var error))
         {
             using var rootDirHandle = handle;
-            return GetFileInfoCore(rootDirHandle, subpath);
+            return GetFileInfoCore(rootDirHandle, subpath, subpathBytes);
         }
 
         if (error == ENOENT || error == ENOTDIR || error == EPERM || error == EACCES || error == ELOOP)

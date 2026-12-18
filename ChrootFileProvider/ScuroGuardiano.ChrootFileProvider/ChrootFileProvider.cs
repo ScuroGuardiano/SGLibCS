@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Extensions.FileProviders;
@@ -101,15 +102,34 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
         throw new UnreachableException();
     }
 
-
-    private protected bool ValidateSubpath(string subpath)
+    private protected bool ValidateSubpathAndConvertToNullTerminatedByteArray(string subpath, [NotNullWhen(true)] out byte[]? subpathBytes)
     {
-        return !(string.IsNullOrWhiteSpace(subpath) || subpath.Contains('\0'))
-               && Encoding.UTF8.GetByteCount(subpath) < 4096 // Max path lenght on Linux
-               && !ExceedsBackSegmentsLimit(subpath);
+        // This method does 2 things - performance reason
+        // In this way I need only to call .GetByteCount once in a chain
+        // and I can check if path exceeds back segment limit on utf8 byte path
+        // which could be more efficient
+
+        const int maxFilePathLength = 4095; // <- without null terminator, so 4095 for path itself
+        subpathBytes = null;
+
+        if (string.IsNullOrEmpty(subpath) || subpath.Contains('\0') || subpath.Length > maxFilePathLength)
+        {
+            return false;
+        }
+
+        var utf8ByteCount = Encoding.UTF8.GetByteCount(subpath);
+        if (utf8ByteCount > maxFilePathLength)
+        {
+            return false;
+        }
+
+        subpathBytes = new byte[utf8ByteCount + 1];
+        var encoded = Encoding.UTF8.GetBytes(subpath, subpathBytes);
+        subpathBytes[encoded] = 0;
+        return !ExceedsBackSegmentsLimit(subpathBytes);
     }
 
-    private bool ExceedsBackSegmentsLimit(string subpath)
+    private bool ExceedsBackSegmentsLimit(ReadOnlySpan<byte> subpath)
     {
         if (Options.MaxDirectoryUpSegments < 0)
         {
@@ -118,14 +138,12 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
 
         // return subpath.Split('/').Count(segment => segment == "..") > Options.MaxDirectoryUpSegments;
 
-        var subpathSpan = subpath.AsSpan();
-        using var subpathEnumerator = subpathSpan.Split('/');
-
+        using var subpathEnumerator = subpath.Split("/"u8);
         int c = 0;
         foreach (var segmentRange in subpathEnumerator)
         {
-            var segment = subpathSpan[segmentRange];
-            c += segment is ".." ? 1 : 0;
+            var segment = subpath[segmentRange];
+            c += segment.SequenceEqual(".."u8) ? 1 : 0;
             if (c > Options.MaxDirectoryUpSegments)
             {
                 return true;
@@ -135,9 +153,8 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
         return false;
     }
 
-    private protected IFileInfo GetFileInfoCore(SafeFileHandle rootDirHandle, string subpath)
+    private protected IFileInfo GetFileInfoCore(SafeFileHandle rootDirHandle, string subpath, byte[] subpathBytes)
     {
-        var subpathBytes = subpath.ToNullTerminatedUTF8ByteArray();
         int fileFd = FileOpener.UnsafeOpenAt2(rootDirHandle, subpathBytes, Options.CreateOpenHowForFileInfo());
 
         try

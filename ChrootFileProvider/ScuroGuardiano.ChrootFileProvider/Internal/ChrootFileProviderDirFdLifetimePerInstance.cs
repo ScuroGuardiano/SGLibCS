@@ -19,13 +19,13 @@ internal class ChrootFileProviderDirFdLifetimePerInstance : ChrootFileProvider
 
     public override IFileInfo GetFileInfo(string subpath)
     {
-        if (!ValidateSubpath(subpath))
+        if (!ValidateSubpathAndConvertToNullTerminatedByteArray(subpath, out var subpathBytes))
         {
             // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
             return new NotFoundFileInfo(subpath ?? string.Empty);
         }
 
-        return GetFileInfoCore(_rootDirHandle, subpath);
+        return GetFileInfoCore(_rootDirHandle, subpath, subpathBytes);
     }
 
     private protected override IFileInfo CreateFileInfoCore(string subPath, byte[] subpathBytes, ref readonly statx fileStats)
