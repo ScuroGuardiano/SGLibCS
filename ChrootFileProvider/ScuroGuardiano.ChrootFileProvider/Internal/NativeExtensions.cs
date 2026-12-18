@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 using ScuroGuardiano.LibC;
@@ -47,33 +46,46 @@ internal static class NativeExtensions
         }
 
         internal static SafeFileHandle Open(string path, int flags, int retries = 3)
+            => SafeFileHandle.Open(path, flags, true, retries)!;
+
+        internal static SafeFileHandle? Open(string path, int flags, bool throwOnNotFound, int retries = 3)
         {
             var pathBytes = new byte[Encoding.UTF8.GetByteCount(path) + 1];
             var encoded = Encoding.UTF8.GetBytes(path, pathBytes);
             pathBytes[encoded] = 0;
 
-            return SafeFileHandle.Open(pathBytes, flags, retries);
+            return SafeFileHandle.Open(pathBytes, flags, throwOnNotFound, retries);
         }
 
-        internal static unsafe SafeFileHandle Open(ReadOnlySpan<byte> nullTerminatedSubpath, int flags, int retries = 3)
+        internal static SafeFileHandle Open(ReadOnlySpan<byte> nullTerminatedPath, int flags, int retries = 3)
+            => SafeFileHandle.Open(nullTerminatedPath, flags, true, retries)!;
+
+        internal static unsafe SafeFileHandle? Open(ReadOnlySpan<byte> nullTerminatedPath, int flags, bool throwOnNotFound, int retries = 3)
         {
-            Debug.Assert(flags >= 0);
-            if (nullTerminatedSubpath.IsEmpty || nullTerminatedSubpath[^1] != 0)
+
+            if (nullTerminatedPath.IsEmpty || nullTerminatedPath[^1] != 0)
             {
-                throw new ArgumentException("Subpath is not null terminated", nameof(nullTerminatedSubpath));
+                throw new ArgumentException("Subpath is not null terminated", nameof(nullTerminatedPath));
             }
 
             open_how how = new()
             {
-                flags = (uint)flags
+                flags = (uint)flags,
+                resolve = RESOLVE_NO_MAGICLINKS
             };
 
-            fixed (byte* subpathPtr = nullTerminatedSubpath)
+            fixed (byte* subpathPtr = nullTerminatedPath)
             {
                 var fd = SafeFileHandle.UnsafeOpenAt2Core(AT_FDCWD, subpathPtr, &how, retries);
+                var err = -fd;
+
                 if (fd < 0)
                 {
-                    ErrnoToException.ThrowErrnoException(-fd);
+                    if (!throwOnNotFound && (err == ENOENT || err == ENOTDIR))
+                    {
+                        return null;
+                    }
+                    ErrnoToException.ThrowErrnoException(err);
                 }
 
                 return new SafeFileHandle(fd, true);
