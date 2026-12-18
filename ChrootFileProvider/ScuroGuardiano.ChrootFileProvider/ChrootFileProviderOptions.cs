@@ -16,7 +16,7 @@ public sealed class ChrootFileProviderOptions
     /// <summary>
     /// How many times to retry on EGAIN error code. Default: <c>6</c>
     /// </summary>
-    public int RetriesOnEgain { get; set; } = 6;
+    public int RetriesOnEagain { get; set; } = 6;
 
     /// <summary>
     /// Delay between EGAIN retries. Default: <c>1ms</c>
@@ -39,7 +39,7 @@ public sealed class ChrootFileProviderOptions
     /// kiddie who tries to DoS us. Of course returning not found has it's own consequences and it's not solid protection
     /// by any means, so you may want to turn this off and map exception to HTTP 503 code for corectness.
     /// </remarks>
-    public bool ReturnNotFoundAfterFailedEgainRetries { get; set; } = true;
+    public bool ReturnNotFoundAfterFailedEagainRetries { get; set; } = true;
 
     /// <summary>
     /// Strategy determining when to resolve root dir. Default: <see cref="ChrootRootDirectoryStrategy.ResolveAtOperation"/>
@@ -113,4 +113,15 @@ public sealed class ChrootFileProviderOptions
     /// </para>
     /// </summary>
     public int MaxDirectoryUpSegments { get; set; } = 8;
+
+    internal void Validate()
+    {
+        if (DelayBetweenRetries < TimeSpan.Zero || DelayBetweenRetries > TimeSpan.FromSeconds(1))
+        {
+            throw new ArgumentOutOfRangeException(nameof(DelayBetweenRetries), DelayBetweenRetries,
+                "Delay between retries is out of any reasonable range");
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(RetriesOnEagain);
+    }
 }

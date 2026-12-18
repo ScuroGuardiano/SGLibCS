@@ -41,6 +41,11 @@ internal static class ErrnoToException
                 "EBADF: dirfd passed to OpenAt2 syscall is neither AT_FDCWD nor a valid file descriptor.");
         }
 
+        if (errorCode == EAGAIN)
+        {
+            throw new FileSystemBusyException();
+        }
+
         throw new IOException($"An error occurred: {errorCode}, {Marshal.GetPInvokeErrorMessage(errorCode)}");
     }
 }

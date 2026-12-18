@@ -6,9 +6,11 @@ internal sealed class ReadonlyOptions
 {
     public ReadonlyOptions(ChrootFileProviderOptions options)
     {
-        RetriesOnEgain = options.RetriesOnEgain;
+        options.Validate();
+
+        RetriesOnEgain = options.RetriesOnEagain;
         DelayBetweenRetries = options.DelayBetweenRetries;
-        ReturnNotFoundAfterFailedEgainRetries = options.ReturnNotFoundAfterFailedEgainRetries;
+        ReturnNotFoundAfterFailedEgainRetries = options.ReturnNotFoundAfterFailedEagainRetries;
         Strategy = options.Strategy;
         DisallowCrossMounts = options.DisallowCrossMounts;
         ResolveNoSymlinks = options.ResolveNoSymlinks;

@@ -29,28 +29,32 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
         => Create(rootDirectory, ReadonlyOptions.Default);
 
     public static ChrootFileProvider Create(string rootDirectory, ChrootFileProviderOptions options)
-        => Create(rootDirectory, new ReadonlyOptions(options));
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(rootDirectory);
+        return Create(rootDirectory, new ReadonlyOptions(options));
+    }
 
     private static ChrootFileProvider Create(string rootDirectory, ReadonlyOptions options)
     {
+        var fileOpener = new TinCanOpener(options.RetriesOnEgain, options.DelayBetweenRetries);
+
         return options.Strategy switch
         {
             ChrootRootDirectoryStrategy.ResolveAtOperation
-                => new ChrootFileProviderDirFdLifetimePerOperation(rootDirectory)
-                {
-                    Options = options,
-                    FileOpener = new TinCanOpener(options.RetriesOnEgain, options.DelayBetweenRetries)
-                },
+                => new ChrootFileProviderDirFdLifetimePerOperation(rootDirectory, options, fileOpener),
 
             ChrootRootDirectoryStrategy.ResolveOncePerInstance
-                => new ChrootFileProviderDirFdLifetimePerInstance(rootDirectory)
-                {
-                    Options = options,
-                    FileOpener = new TinCanOpener(options.RetriesOnEgain, options.DelayBetweenRetries)
-                },
+                => new ChrootFileProviderDirFdLifetimePerInstance(rootDirectory, options, fileOpener),
 
             _ => throw new ArgumentOutOfRangeException(nameof(options.Strategy), options.Strategy, null)
         };
+    }
+
+    private protected ChrootFileProvider(ReadonlyOptions options, TinCanOpener fileOpener)
+    {
+        Options = options;
+        FileOpener = fileOpener;
     }
 
     public IDirectoryContents GetDirectoryContents(string subpath) => throw new NotSupportedException();
@@ -64,8 +68,8 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
 
     public abstract void Dispose();
 
-    private protected ReadonlyOptions Options { get; private init; } = null!;
-    private protected TinCanOpener FileOpener { get; private init; } = null!;
+    private protected ReadonlyOptions Options { get; }
+    private protected TinCanOpener FileOpener { get; }
 
     private IFileInfo HandleError(int errorCode, string subpath)
     {
@@ -126,7 +130,12 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
         subpathBytes = new byte[utf8ByteCount + 1];
         var encoded = Encoding.UTF8.GetBytes(subpath, subpathBytes);
         subpathBytes[encoded] = 0;
-        return !ExceedsBackSegmentsLimit(subpathBytes);
+        if (ExceedsBackSegmentsLimit(subpathBytes.AsSpan(0, encoded)))
+        {
+            subpathBytes = null;
+            return false;
+        }
+        return true;
     }
 
     private bool ExceedsBackSegmentsLimit(ReadOnlySpan<byte> subpath)
@@ -199,7 +208,7 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
     private protected string ValidateAndNormalizeRootPath(string rootPath)
     {
         // In theory empty path should point to PWD buuut developer can just pass '.'
-        if (string.IsNullOrWhiteSpace(rootPath) || rootPath.Contains('\0'))
+        if (string.IsNullOrEmpty(rootPath) || rootPath.Contains('\0'))
         {
             throw new ArgumentException("Path is invalid", nameof(rootPath));
         }

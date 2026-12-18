@@ -34,8 +34,8 @@ internal static class NativeExtensions
         public byte[] ToNullTerminatedUTF8ByteArray()
         {
             var bytes = new byte[Encoding.UTF8.GetByteCount(str) + 1];
-            var encoded = Encoding.UTF8.GetBytes(str);
-            bytes[encoded.Length] = 0;
+            var encoded = Encoding.UTF8.GetBytes(str, bytes);
+            bytes[encoded] = 0;
 
             return bytes;
         }

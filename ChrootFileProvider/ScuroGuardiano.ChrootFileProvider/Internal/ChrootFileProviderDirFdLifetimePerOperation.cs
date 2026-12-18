@@ -10,8 +10,10 @@ namespace ScuroGuardiano.ChrootFileProvider.Internal;
 internal class ChrootFileProviderDirFdLifetimePerOperation : ChrootFileProvider
 {
     private readonly byte[] _rootDirPathBytes;
+    private bool _disposed;
 
-    public ChrootFileProviderDirFdLifetimePerOperation(string rootPath)
+    public ChrootFileProviderDirFdLifetimePerOperation(string rootPath, ReadonlyOptions options, TinCanOpener fileOpener)
+        : base(options, fileOpener)
     {
         var fullRootPath = ValidateAndNormalizeRootPath(rootPath);
 
@@ -30,6 +32,7 @@ internal class ChrootFileProviderDirFdLifetimePerOperation : ChrootFileProvider
 
     public override IFileInfo GetFileInfo(string subpath)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (!ValidateSubpathAndConvertToNullTerminatedByteArray(subpath, out var subpathBytes))
         {
             // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
@@ -62,5 +65,7 @@ internal class ChrootFileProviderDirFdLifetimePerOperation : ChrootFileProvider
     }
 
     public override void Dispose()
-    { }
+    {
+        Volatile.Write(ref _disposed, true);
+    }
 }

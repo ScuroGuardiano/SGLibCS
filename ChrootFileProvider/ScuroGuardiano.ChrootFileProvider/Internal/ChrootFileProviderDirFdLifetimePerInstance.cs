@@ -10,7 +10,8 @@ internal class ChrootFileProviderDirFdLifetimePerInstance : ChrootFileProvider
     private readonly SafeFileHandle _rootDirHandle;
     private bool _disposed;
 
-    public ChrootFileProviderDirFdLifetimePerInstance(string rootPath)
+    public ChrootFileProviderDirFdLifetimePerInstance(string rootPath, ReadonlyOptions options, TinCanOpener fileOpener)
+        : base(options, fileOpener)
     {
         var fullPath = ValidateAndNormalizeRootPath(rootPath);
         var how = Options.CreateOpenHowForRootDirectory();
@@ -19,6 +20,7 @@ internal class ChrootFileProviderDirFdLifetimePerInstance : ChrootFileProvider
 
     public override IFileInfo GetFileInfo(string subpath)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (!ValidateSubpathAndConvertToNullTerminatedByteArray(subpath, out var subpathBytes))
         {
             // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
