@@ -11,6 +11,9 @@ internal static class NativeExtensions
     {
         internal DateTimeOffset ToDateTimeOffset()
         {
+            const uint nanosecondsPerSecond = (uint)(TimeSpan.TicksPerSecond * TimeSpan.NanosecondsPerTick);
+
+            // Never trust foreing code values! (apparently there is possibility to forge very invalid date in linux filesystems)
             var minValue = DateTimeOffset.MinValue.ToUnixTimeSeconds();
             var maxValue = DateTimeOffset.MaxValue.ToUnixTimeSeconds();
             if (ts.tv_sec < minValue || ts.tv_sec > maxValue)
@@ -18,7 +21,11 @@ internal static class NativeExtensions
                 return DateTimeOffset.FromUnixTimeSeconds(0);
             }
 
-            return DateTimeOffset.FromUnixTimeSeconds(ts.tv_sec);
+            var ticks = ts.tv_nsec < nanosecondsPerSecond
+                ? ts.tv_nsec / TimeSpan.NanosecondsPerTick
+                : 0;
+
+            return DateTimeOffset.FromUnixTimeSeconds(ts.tv_sec).AddTicks(ticks);
         }
     }
 
