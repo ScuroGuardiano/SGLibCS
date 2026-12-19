@@ -12,6 +12,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScuroGuardiano.ChrootFilePr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScuroGuardiano.ChrootFileProvider.Tests", "ScuroGuardiano.ChrootFileProvider.Tests\ScuroGuardiano.ChrootFileProvider.Tests.csproj", "{95F48176-5FB3-479E-8CE5-6C64DA647526}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScuroGuardiano.ChrootFileProvider.AspNetCore", "ScuroGuardiano.ChrootFileProvider.AspNetCore\ScuroGuardiano.ChrootFileProvider.AspNetCore.csproj", "{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -46,6 +48,18 @@ Global
 		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Release|x64.Build.0 = Release|Any CPU
 		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Release|x86.ActiveCfg = Release|Any CPU
 		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Release|x86.Build.0 = Release|Any CPU
+		{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}.Debug|x64.Build.0 = Debug|Any CPU
+		{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}.Debug|x86.Build.0 = Debug|Any CPU
+		{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}.Release|x64.ActiveCfg = Release|Any CPU
+		{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}.Release|x64.Build.0 = Release|Any CPU
+		{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}.Release|x86.ActiveCfg = Release|Any CPU
+		{D3BD0BDA-5A06-4B44-B869-41229E0EFEC5}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
