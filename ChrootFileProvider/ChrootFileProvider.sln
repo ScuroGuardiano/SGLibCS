@@ -1,16 +1,53 @@
-﻿
+
 Microsoft Visual Studio Solution File, Format Version 12.00
+
+# ====================================
+# ====== AI TRANSPARENCY NOTICE ======
+# This file was co-authored with an AI
+#
+# Model: Gemini
+# ====================================
+
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScuroGuardiano.ChrootFileProvider", "ScuroGuardiano.ChrootFileProvider\ScuroGuardiano.ChrootFileProvider.csproj", "{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScuroGuardiano.ChrootFileProvider.Tests", "ScuroGuardiano.ChrootFileProvider.Tests\ScuroGuardiano.ChrootFileProvider.Tests.csproj", "{95F48176-5FB3-479E-8CE5-6C64DA647526}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
 		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}.Debug|x64.Build.0 = Debug|Any CPU
+		{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}.Debug|x86.Build.0 = Debug|Any CPU
 		{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}.Release|x64.ActiveCfg = Release|Any CPU
+		{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}.Release|x64.Build.0 = Release|Any CPU
+		{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}.Release|x86.ActiveCfg = Release|Any CPU
+		{2AA37BB1-27A5-4B6F-80DA-AEE8172B5300}.Release|x86.Build.0 = Release|Any CPU
+		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Debug|x64.Build.0 = Debug|Any CPU
+		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Debug|x86.Build.0 = Debug|Any CPU
+		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Release|Any CPU.Build.0 = Release|Any CPU
+		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Release|x64.ActiveCfg = Release|Any CPU
+		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Release|x64.Build.0 = Release|Any CPU
+		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Release|x86.ActiveCfg = Release|Any CPU
+		{95F48176-5FB3-479E-8CE5-6C64DA647526}.Release|x86.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
 	EndGlobalSection
 EndGlobal
