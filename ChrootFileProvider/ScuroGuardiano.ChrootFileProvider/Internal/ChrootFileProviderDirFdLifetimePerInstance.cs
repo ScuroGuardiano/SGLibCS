@@ -20,7 +20,7 @@ internal class ChrootFileProviderDirFdLifetimePerInstance : ChrootFileProvider
 
     public override IFileInfo GetFileInfo(string subpath)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
         if (!ValidateSubpathAndConvertToNullTerminatedByteArray(subpath, out var subpathBytes))
         {
             // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract

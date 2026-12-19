@@ -30,13 +30,13 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
 
     public static ChrootFileProvider Create(string rootDirectory, ChrootFileProviderOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(rootDirectory);
         return Create(rootDirectory, new ReadonlyOptions(options));
     }
 
     private static ChrootFileProvider Create(string rootDirectory, ReadonlyOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(rootDirectory);
         var fileOpener = new TinCanOpener(options.RetriesOnEgain, options.DelayBetweenRetries);
 
         return options.Strategy switch
