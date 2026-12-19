@@ -30,6 +30,7 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
 
     public static ChrootFileProvider Create(string rootDirectory, ChrootFileProviderOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
         return Create(rootDirectory, new ReadonlyOptions(options));
     }
 
