@@ -14,7 +14,6 @@
     </ItemGroup>
 
     <ItemGroup>
-      <PackageReference Include="Microsoft.Extensions.FileProviders.Abstractions" Version="11.0.1" />
       <PackageReference Include="ScuroGuardiano.LibC" Version="0.1.0" />
     </ItemGroup>
 </Project>
