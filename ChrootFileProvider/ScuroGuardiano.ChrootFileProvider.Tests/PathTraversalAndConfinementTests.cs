@@ -5,7 +5,6 @@
 // Model: Gemini
 // ====================================
 
-using System.Text;
 using Microsoft.Extensions.FileProviders;
 
 namespace ScuroGuardiano.ChrootFileProvider.Tests;

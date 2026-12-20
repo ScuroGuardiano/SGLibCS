@@ -1,6 +1,4 @@
-using Microsoft.Win32.SafeHandles;
 using ScuroGuardiano.LibC;
-using static ScuroGuardiano.LibC.LibC;
 
 namespace ScuroGuardiano.ChrootFileProvider.Internal;
 

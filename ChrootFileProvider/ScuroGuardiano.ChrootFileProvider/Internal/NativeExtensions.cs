@@ -1,5 +1,4 @@
 using System.Text;
-using Microsoft.Win32.SafeHandles;
 using ScuroGuardiano.LibC;
 using static ScuroGuardiano.LibC.LibC;
 

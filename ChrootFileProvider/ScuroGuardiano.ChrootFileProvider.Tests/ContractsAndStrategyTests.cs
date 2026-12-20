@@ -7,7 +7,6 @@
 
 using System.Text;
 using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Primitives;
 
 namespace ScuroGuardiano.ChrootFileProvider.Tests;
 

@@ -1,5 +1,3 @@
-using ScuroGuardiano.LibC;
-
 namespace ScuroGuardiano.ChrootFileProvider.Internal;
 
 internal sealed class ReadonlyOptions
