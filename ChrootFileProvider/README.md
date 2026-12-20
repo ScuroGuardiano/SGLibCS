@@ -41,5 +41,37 @@ There is one neat resolve method called: **`RESOLVE_IN_ROOT`**. From manual:
 
 Amazing, this is what we want and this is what this project is using.
 
+## Usage - standalone
+```csharp
+using var provider = ChrootFileProvider.Create("/srv/static");
+var fileInfo = provider.GetFileInfo("logo.png");
+using var fileStream = fileInfo.CreateReadStream();
+// Use your stream
+```
+
+You can provide `ChrootFileProviderOptions` as a second argument,
+[refer to their XML-doc](ScuroGuardiano.ChrootFileProvider/ChrootFileProviderOptions.cs),
+you will figure our what each one does.
+
+By default they are pretty strict, you probably want to loosen some of them, depending on your requirements.
+
+You also have two strategies to chose from, refer to [strategies docs](ScuroGuardiano.ChrootFileProvider/ChrootRootDirectoryStrategy.cs).
+
+## Usage - ASP.NET Core
+Install `ScuroGuardiano.ChrootFileProvider.AspNetCore`. Then you can use it like so:
+
+```csharp
+app.UseChrootStaticFiles("/srv/static/assets", "/assets");
+```
+
+you can also pass configuration lambda
+```csharp
+app.UseChrootStaticFiles("/srv/static/assets", "/assets", (chrootFileProviderOptions, staticFileOptions) => 
+{
+    chrootFileProviderOptions.ResolveNoSymlinks = true;
+    chrootFileProviderOptions.RetriesOnEagain = 10;
+});
+```
+
 # LICENSE
 MIT
