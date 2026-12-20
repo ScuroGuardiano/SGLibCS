@@ -38,6 +38,7 @@ Documentation and license for each library are in their respective directories.
 
 ## My Libraries
 - [ScuroGuardiano.Slugify](Slugify) - library for creating slugs.
+- [ScuroGuardiano.ChrootFileProvider](ChrootFileProvider) - linux-only file provider that uses `openat2` syscall to achieve `chroot-like` path resolution.
 
 > [!NOTE]
 > - `ScuroGuardiano.Slugify` contains slighly modified third party code - `ASCIIFolder.cs` from `Apache Lucene.NET`
