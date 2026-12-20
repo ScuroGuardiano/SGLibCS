@@ -599,4 +599,68 @@ public sealed class AspNetCoreE2ETests
 
         Assert.True(fdsAfter - fdsBefore < 5, $"dirfd leaked when requestPath validation failed: before={fdsBefore}, after={fdsAfter}");
     }
+
+    [Theory]
+    [MemberData(nameof(Strategies))]
+    public async Task ExcludeDotPrefixed_OverHttp_BlocksDotFilesAndUrlEncodedDotsByDefaultAndAllowsWhenDisabled(ChrootRootDirectoryStrategy strategy)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var sandbox = new TestSandbox();
+        sandbox.CreateInsideFile(".env", "SECRET_DOT_ENV");
+        sandbox.CreateInsideFile(".git/config", "SECRET_GIT_CONFIG");
+        sandbox.CreateInsideFile(".well-known/security.txt", "CONTACT_SECURITY");
+        sandbox.CreateInsideFile("assets/.meta/manifest.json", "SECRET_META");
+        sandbox.CreateInsideFile("...hidden", "TRIPLE_DOT");
+        sandbox.CreateInsideFile("..secret", "DOUBLE_DOT");
+        sandbox.CreateInsideFile("public.txt", "PUBLIC_OK");
+        sandbox.CreateInsideFile("dir./inside.txt", "TRAILING_DOT_DIR_OK");
+
+        await using var host = await KestrelTestHost.StartAsync(app =>
+        {
+            app.UseChrootStaticFiles(sandbox.RootDir, "/strict", (chroot, staticFiles) =>
+            {
+                chroot.Strategy = strategy;
+                staticFiles.ServeUnknownFileTypes = true;
+            });
+
+            app.UseChrootStaticFiles(sandbox.RootDir, "/allow-dot", (chroot, staticFiles) =>
+            {
+                chroot.Strategy = strategy;
+                chroot.ExcludeDotPrefixed = false;
+                staticFiles.ServeUnknownFileTypes = true;
+            });
+        }, ct);
+
+        string[] blockedRawTargets =
+        [
+            "/strict/.env",
+            "/strict/%2eenv",
+            "/strict/%252eenv",
+            "/strict/.git/config",
+            "/strict/%2egit/config",
+            "/strict/.well-known/security.txt",
+            "/strict/assets/.meta/manifest.json",
+            "/strict/assets/%2emeta/manifest.json",
+            "/strict/...hidden",
+            "/strict/%2e%2e%2ehidden",
+            "/strict/..secret",
+            "/strict/assets/.meta/sub/../manifest.json"
+        ];
+
+        foreach (var target in blockedRawTargets)
+        {
+            var (status, body) = await host.SendRawHttpGetAsync(target, ct);
+            Assert.True(status is 400 or 404, $"Expected 400/404 for '{target}', got HTTP {status}");
+            Assert.DoesNotContain("SECRET_", body);
+            Assert.DoesNotContain("CONTACT_SECURITY", body);
+        }
+
+        // Legitimate non-dot-prefixed files still served under /strict
+        Assert.Equal("PUBLIC_OK", await host.Client.GetStringAsync("/strict/public.txt", ct));
+        Assert.Equal("TRAILING_DOT_DIR_OK", await host.Client.GetStringAsync("/strict/dir./inside.txt", ct));
+
+        // With ExcludeDotPrefixed = false, dot-prefixed paths like .well-known are served
+        Assert.Equal("CONTACT_SECURITY", await host.Client.GetStringAsync("/allow-dot/.well-known/security.txt", ct));
+        Assert.Equal("SECRET_DOT_ENV", await host.Client.GetStringAsync("/allow-dot/.env", ct));
+    }
 }
