@@ -4,7 +4,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace ScuroGuardiano.ChrootFileProvider.AspNetCore;
 
-public static class ApplicationBuilderExtensions
+public static class ChrootFileProviderApplicationBuilderExtensions
 {
     extension(IApplicationBuilder app)
     {
