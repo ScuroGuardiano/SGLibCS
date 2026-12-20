@@ -70,13 +70,15 @@ public sealed class OptionsTests
     {
         using var sandbox = new TestSandbox();
         sandbox.CreateInsideFile("sub/target.txt", "TARGET");
+        sandbox.CreateInsideFile(".hidden.txt", "HIDDEN");
         sandbox.CreateInsideSymlink("link.txt", "sub/target.txt");
 
         var options = new ChrootFileProviderOptions
         {
             Strategy = strategy,
             ResolveNoSymlinks = false,
-            MaxDirectoryUpSegments = 8
+            MaxDirectoryUpSegments = 8,
+            ExcludeDotPrefixed = false
         };
 
         using var provider = ChrootFileProvider.Create(sandbox.RootDir, options);
@@ -84,9 +86,11 @@ public sealed class OptionsTests
         // Mutate original options object after Create()
         options.ResolveNoSymlinks = true;
         options.MaxDirectoryUpSegments = 0;
+        options.ExcludeDotPrefixed = true;
 
         Assert.True(provider.GetFileInfo("link.txt").Exists);
         Assert.True(provider.GetFileInfo("sub/../sub/target.txt").Exists);
+        Assert.True(provider.GetFileInfo(".hidden.txt").Exists);
     }
 
     [Theory]
@@ -257,5 +261,117 @@ public sealed class OptionsTests
 
         Assert.NotEmpty(exceptions);
         Assert.All(exceptions, ex => Assert.IsType<FileSystemBusyException>(ex));
+    }
+
+    [Theory]
+    [MemberData(nameof(Strategies))]
+    public void ExcludeDotPrefixed_TrueByDefault_BlocksAnyDotPrefixedSegmentWhileAllowingLegitimateDots(ChrootRootDirectoryStrategy strategy)
+    {
+        using var sandbox = new TestSandbox();
+        sandbox.CreateInsideFile(".env", "SECRET_ENV");
+        sandbox.CreateInsideFile(".a", "TWO_CHAR_DOT_FILE");
+        sandbox.CreateInsideFile("..secret", "DOUBLE_DOT_PREFIX");
+        sandbox.CreateInsideFile("...", "TRIPLE_DOT_FILE");
+        sandbox.CreateInsideFile(".git/config", "GIT_CONFIG");
+        sandbox.CreateInsideFile("assets/.meta/manifest.json", "META_JSON");
+        sandbox.CreateInsideFile("a/.../xd.txt", "TRIPLE_DOT_DIR");
+        sandbox.CreateInsideFile("public.txt", "PUBLIC_OK");
+        sandbox.CreateInsideFile("file..txt", "MID_DOTS_OK");
+        sandbox.CreateInsideFile("trailingdot.", "TRAILING_DOT_OK");
+        sandbox.CreateInsideFile("dir./inside.txt", "DIR_TRAILING_DOT_OK");
+        sandbox.CreateInsideFile("a.b/c.d/file.tar.gz", "DOTTED_NAMES_OK");
+        sandbox.CreateInsideSymlink("alias.txt", ".env");
+
+        using var provider = TestSandbox.CreateProvider(sandbox.RootDir, strategy);
+
+        string[] blockedPaths =
+        [
+            ".env",
+            "/.env",
+            "///.env",
+            "./.env",
+            "assets/../.env",
+            ".a",
+            "/.a",
+            "..secret",
+            "...",
+            ".git/config",
+            "/.git/config",
+            "assets/.meta/manifest.json",
+            "assets///.meta///manifest.json",
+            "a/.../xd.txt",
+            "../.../xd.txt",
+            "assets/.meta/../../public.txt"
+        ];
+
+        foreach (var path in blockedPaths)
+        {
+            var info = provider.GetFileInfo(path);
+            Assert.IsType<NotFoundFileInfo>(info);
+            Assert.False(info.Exists, $"Dot-prefixed path '{path}' should be blocked by default!");
+        }
+
+        (string Path, string ExpectedContent)[] allowedPaths =
+        [
+            ("public.txt", "PUBLIC_OK"),
+            ("/public.txt", "PUBLIC_OK"),
+            ("///public.txt", "PUBLIC_OK"),
+            ("./public.txt", "PUBLIC_OK"),
+            ("././public.txt", "PUBLIC_OK"),
+            ("assets/../public.txt", "PUBLIC_OK"),
+            ("file..txt", "MID_DOTS_OK"),
+            ("trailingdot.", "TRAILING_DOT_OK"),
+            ("dir./inside.txt", "DIR_TRAILING_DOT_OK"),
+            ("a.b/c.d/file.tar.gz", "DOTTED_NAMES_OK")
+        ];
+
+        foreach (var (path, expected) in allowedPaths)
+        {
+            var info = provider.GetFileInfo(path);
+            Assert.True(info.Exists, $"Non-dot-prefixed path '{path}' should be allowed!");
+            Assert.Equal(expected, TestSandbox.ReadAllText(info));
+        }
+
+        // Documented static-analysis caveat: symlink without dot-prefixed name pointing to ".env"
+        // is allowed when ResolveNoSymlinks=false, and blocked when ResolveNoSymlinks=true.
+        Assert.True(provider.GetFileInfo("alias.txt").Exists);
+
+        using var noSymlinksProvider = TestSandbox.CreateProvider(sandbox.RootDir, strategy, o => o.ResolveNoSymlinks = true);
+        Assert.IsType<NotFoundFileInfo>(noSymlinksProvider.GetFileInfo("alias.txt"));
+    }
+
+    [Theory]
+    [MemberData(nameof(Strategies))]
+    public void ExcludeDotPrefixed_False_AllowsDotPrefixedFilesAndDirectories(ChrootRootDirectoryStrategy strategy)
+    {
+        using var sandbox = new TestSandbox();
+        sandbox.CreateInsideFile(".env", "ENV_OK");
+        sandbox.CreateInsideFile(".a", "DOT_A_OK");
+        sandbox.CreateInsideFile("..secret", "DOUBLE_DOT_OK");
+        sandbox.CreateInsideFile("...", "TRIPLE_DOT_OK");
+        sandbox.CreateInsideFile(".well-known/security.txt", "SECURITY_TXT_OK");
+        sandbox.CreateInsideFile("assets/.meta/manifest.json", "META_OK");
+        sandbox.CreateInsideFile("a/.../xd.txt", "XD_OK");
+
+        using var provider = TestSandbox.CreateProvider(sandbox.RootDir, strategy, o => o.ExcludeDotPrefixed = false);
+
+        (string Path, string ExpectedContent)[] paths =
+        [
+            (".env", "ENV_OK"),
+            ("/.env", "ENV_OK"),
+            (".a", "DOT_A_OK"),
+            ("..secret", "DOUBLE_DOT_OK"),
+            ("...", "TRIPLE_DOT_OK"),
+            (".well-known/security.txt", "SECURITY_TXT_OK"),
+            ("assets/.meta/manifest.json", "META_OK"),
+            ("a/.../xd.txt", "XD_OK")
+        ];
+
+        foreach (var (path, expected) in paths)
+        {
+            var info = provider.GetFileInfo(path);
+            Assert.True(info.Exists, $"Path '{path}' should exist when ExcludeDotPrefixed=false");
+            Assert.Equal(expected, TestSandbox.ReadAllText(info));
+        }
     }
 }

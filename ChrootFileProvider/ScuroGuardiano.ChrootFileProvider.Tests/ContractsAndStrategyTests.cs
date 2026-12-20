@@ -229,7 +229,7 @@ public sealed class ContractsAndStrategyTests
             sandbox.CreateInsideFile(name, $"CONTENT_OF_{name}");
         }
 
-        using var provider = TestSandbox.CreateProvider(sandbox.RootDir, strategy);
+        using var provider = TestSandbox.CreateProvider(sandbox.RootDir, strategy, o => o.ExcludeDotPrefixed = false);
 
         foreach (var name in validNames)
         {
