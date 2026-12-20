@@ -25,9 +25,22 @@ namespace ScuroGuardiano.ChrootFileProvider;
 /// </summary>
 public closed class ChrootFileProvider : IFileProvider, IDisposable
 {
+    /// <summary>
+    /// Creates <see cref="ChrootFileProvider"/> with default options
+    /// </summary>
+    /// <param name="rootDirectory">File system path to directory that shall be root of this file provider</param>
+    /// <returns></returns>
+    /// <exception cref="ArgumentNullException"><c>rootDirectory</c> is null</exception>
     public static ChrootFileProvider Create(string rootDirectory)
         => Create(rootDirectory, ReadonlyOptions.Default);
 
+    /// <summary>
+    /// Creates <see cref="ChrootFileProvider"/> with provided root directory path and options
+    /// </summary>
+    /// <param name="rootDirectory">File system path to directory that shall be root of this file provider</param>
+    /// <param name="options"></param>
+    /// <returns></returns>
+    /// <exception cref="ArgumentNullException"><c>rootDirectory</c> or <c>options</c> are null</exception>
     public static ChrootFileProvider Create(string rootDirectory, ChrootFileProviderOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -58,15 +71,29 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
         FileOpener = fileOpener;
     }
 
+    /// <summary>
+    /// Not supported.
+    /// </summary>
+    /// <param name="subpath"></param>
+    /// <returns>Plot twist: does not return</returns>
+    /// <exception cref="NotSupportedException">Not supported</exception>
+    [DoesNotReturn]
     public IDirectoryContents GetDirectoryContents(string subpath) => throw new NotSupportedException();
 
+    /// <inheritdoc/>
     public abstract IFileInfo GetFileInfo(string subpath);
 
+    /// <summary>
+    /// Not supported.
+    /// </summary>
+    /// <param name="filter"></param>
+    /// <returns><see cref="NullChangeToken.Singleton"/></returns>
     public IChangeToken Watch(string filter)
     {
         return NullChangeToken.Singleton;
     }
 
+    /// <inheritdoc/>
     public abstract void Dispose();
 
     private protected ReadonlyOptions Options { get; }

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.FileProviders;
+
 namespace ScuroGuardiano.ChrootFileProvider;
 
 /// <summary>
@@ -12,7 +14,7 @@ public enum ChrootRootDirectoryStrategy
 {
     /// <summary>
     /// <para>
-    /// Root directory will be opened before every <see cref="ChrootFileProvider"/> and <see cref="ChrootFileInfo"/>
+    /// Root directory will be opened before every <see cref="ChrootFileProvider"/> and <see cref="IFileInfo.CreateReadStream"/>
     /// operation.
     /// </para>
     /// <para>
