@@ -9,13 +9,13 @@
         <PackageId>ScuroGuardiano.ChrootFileProvider.AspNetCore</PackageId>
         <Version>1.0.0</Version>
         <Authors>ScuroGuardiano</Authors>
-        <Description>Linux-only file provider using openat2 syscall to imitate chroot-like path resolution</Description>
+        <Description>Linux-only file provider using openat2 syscall to imitate chroot-like path resolution - ASP.NET Core middleware</Description>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <RepositoryUrl>https://github.com/ScuroGuardiano/SGLibCS/tree/master/ChrootFileProvider</RepositoryUrl>
-        <PackageProjectUrl>https://github.com/ScuroGuardiano/SGLibCS/tree/master/Slugify</PackageProjectUrl>
+        <PackageProjectUrl>https://github.com/ScuroGuardiano/SGLibCS/tree/master/ChrootFileProvider</PackageProjectUrl>
 
         <PackageReadmeFile>README.md</PackageReadmeFile>
-        <PackageTags>file provide;chroot;openat2;path traversal</PackageTags>
+        <PackageTags>file-provider;chroot;openat2;path-traversal;aspnetcore</PackageTags>
 
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
     </PropertyGroup>

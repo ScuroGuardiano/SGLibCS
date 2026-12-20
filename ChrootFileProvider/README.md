@@ -15,7 +15,7 @@ But we can do better. We can use Linux kernel itself to protect us from path tra
 
 Linux has this syscall called [`chroot`](https://man7.org/linux/man-pages/man2/chroot.2.html)
 that changes root directory of calling process to a chosen directory. This is great
-as we can limit what out application can access. However, it sets root directory
+as we can limit what our application can access. However, it sets root directory
 for an ***entire application***. We want to chroot only our file provider.
 
 
@@ -51,11 +51,11 @@ using var fileStream = fileInfo.CreateReadStream();
 
 You can provide `ChrootFileProviderOptions` as a second argument,
 [refer to their XML-doc](ScuroGuardiano.ChrootFileProvider/ChrootFileProviderOptions.cs),
-you will figure our what each one does.
+you will figure out what each one does.
 
-By default they are pretty strict, you probably want to loosen some of them, depending on your requirements.
+By default, they are pretty strict, you probably want to loosen some of them, depending on your requirements.
 
-You also have two strategies to chose from, refer to [strategies docs](ScuroGuardiano.ChrootFileProvider/ChrootRootDirectoryStrategy.cs).
+You also have two strategies to choose from, refer to [strategies docs](ScuroGuardiano.ChrootFileProvider/ChrootRootDirectoryStrategy.cs).
 
 ## Usage - ASP.NET Core
 Install `ScuroGuardiano.ChrootFileProvider.AspNetCore`. Then you can use it like so:
