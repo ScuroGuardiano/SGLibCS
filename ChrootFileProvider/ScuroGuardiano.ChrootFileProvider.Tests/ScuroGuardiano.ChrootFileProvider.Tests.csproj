@@ -34,6 +34,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\ScuroGuardiano.ChrootFileProvider\ScuroGuardiano.ChrootFileProvider.csproj" />
+        <ProjectReference Include="..\ScuroGuardiano.ChrootFileProvider.AspNetCore\ScuroGuardiano.ChrootFileProvider.AspNetCore.csproj" />
     </ItemGroup>
 
 </Project>
