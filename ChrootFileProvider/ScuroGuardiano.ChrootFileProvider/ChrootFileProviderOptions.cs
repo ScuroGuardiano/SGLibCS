@@ -114,6 +114,34 @@ public sealed class ChrootFileProviderOptions
     /// </summary>
     public int MaxDirectoryUpSegments { get; set; } = 8;
 
+    /// <summary>
+    /// <para>
+    /// Default: true
+    /// </para>
+    /// <para>
+    /// If this is set to true it will return <see cref="NotFoundFileInfo"/> for every file that has any segment
+    /// of it's path prefix with dot.
+    /// </para>
+    /// </summary>
+    /// <example>
+    /// Example paths that will return not found if this is true:
+    /// <ul>
+    /// <li><c>.gitignore</c></li>
+    /// <li><c>assets/.meta/manifest.json</c></li>
+    /// <li><c>../.../xd.txt</c></li>
+    /// </ul>
+    /// </example>
+    /// <remarks>
+    /// <para>
+    /// This is different that what <c>PhysicalFileProvider</c> does with <c>DotPrefixed</c> exclusion filter,
+    /// as that exclusion filter works only for last segment on path. In this case it works if ANY segment is dot prefixed.
+    /// </para>
+    /// <para>
+    /// Note that this is checked via static path analysis in managed code and not part of <c>openat2</c> syscall.
+    /// </para>
+    /// </remarks>
+    public bool ExcludeDotPrefixed { get; set; } = true;
+
     internal void Validate()
     {
         if (DelayBetweenRetries < TimeSpan.Zero || DelayBetweenRetries > TimeSpan.FromSeconds(1))

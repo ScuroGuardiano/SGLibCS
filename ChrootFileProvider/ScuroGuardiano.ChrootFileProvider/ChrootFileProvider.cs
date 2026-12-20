@@ -131,7 +131,10 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
         subpathBytes = new byte[utf8ByteCount + 1];
         var encoded = Encoding.UTF8.GetBytes(subpath, subpathBytes);
         subpathBytes[encoded] = 0;
-        if (ExceedsBackSegmentsLimit(subpathBytes.AsSpan(0, encoded)))
+        if (
+            ExceedsBackSegmentsLimit(subpathBytes.AsSpan(0, encoded))
+            || AnySegmentDotPrefixed(subpathBytes.AsSpan(0, encoded))
+        )
         {
             subpathBytes = null;
             return false;
@@ -146,9 +149,8 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
             return false;
         }
 
-        // return subpath.Split('/').Count(segment => segment == "..") > Options.MaxDirectoryUpSegments;
-
-        using var subpathEnumerator = subpath.Split("/"u8);
+        const byte pathSeparator = (byte)'/';
+        using var subpathEnumerator = subpath.Split(pathSeparator);
         int c = 0;
         foreach (var segmentRange in subpathEnumerator)
         {
@@ -157,6 +159,40 @@ public closed class ChrootFileProvider : IFileProvider, IDisposable
             if (c > Options.MaxDirectoryUpSegments)
             {
                 return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// This method assumes subpath has already been validated against invalid character (`\0`)
+    /// </summary>
+    private bool AnySegmentDotPrefixed(ReadOnlySpan<byte> subpath)
+    {
+        if (!Options.ExcludeDotPrefixed)
+        {
+            return false;
+        }
+
+        const byte pathSeparator = (byte)'/';
+        const byte dot = (byte)'.';
+
+        using var subpathEnumerator = subpath.Split(pathSeparator);
+
+        foreach (var segmentRange in subpathEnumerator)
+        {
+            var segment = subpath[segmentRange];
+            if (!segment.StartsWith(dot))
+            {
+                continue;
+            }
+
+            switch (segment.Length)
+            {
+                case 1: // `.` -> current dir, legit
+                case 2 when segment[1] == dot: continue; // `..` -> updir, legit
+                default: return true; // Starts with `.` and continues with legit file path characters
             }
         }
 

@@ -16,6 +16,7 @@ internal sealed class ReadonlyOptions
         ResolveNoSymlinks = options.ResolveNoSymlinks;
         AllowSymlinkForRootDirectory = options.AllowSymlinkForRootDirectory;
         MaxDirectoryUpSegments = options.MaxDirectoryUpSegments;
+        ExcludeDotPrefixed = options.ExcludeDotPrefixed;
     }
 
     public int RetriesOnEgain { get; }
@@ -26,6 +27,7 @@ internal sealed class ReadonlyOptions
     public bool ResolveNoSymlinks { get; }
     public bool AllowSymlinkForRootDirectory { get; }
     public int MaxDirectoryUpSegments { get; }
+    public bool ExcludeDotPrefixed { get; }
 
     public static readonly ReadonlyOptions Default = new(new ChrootFileProviderOptions());
 
