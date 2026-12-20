@@ -137,6 +137,16 @@ public sealed class ContractsAndStrategyTests
             Assert.Equal(bytes[0], s1.ReadByte());
         }
 
+        // Fresh stream: Seek(4) BEFORE any Read() (regression test for O_NONBLOCK -> SafeFileHandle.IsAsync bug,
+        // which breaks HTTP Range / 206 Partial Content requests!)
+        using (var sSeek = info.CreateReadStream())
+        {
+            Assert.Equal(4, sSeek.Seek(4, SeekOrigin.Begin));
+            var slice = new byte[5];
+            sSeek.ReadExactly(slice);
+            Assert.Equal(bytes.AsSpan(4, 5).ToArray(), slice);
+        }
+
         // Empty 0-byte file
         var empty = provider.GetFileInfo("empty.bin");
         Assert.True(empty.Exists);
