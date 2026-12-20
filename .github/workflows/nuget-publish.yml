@@ -47,7 +47,7 @@ jobs:
       normalized: ${{ steps.lib.outputs.normalized }}
       prerelease: ${{ steps.lib.outputs.prerelease }}
       kind: ${{ steps.lib.outputs.kind }}
-      project: ${{ steps.lib.outputs.project }}
+      projects: ${{ steps.lib.outputs.projects }}
       artifact: ${{ steps.lib.outputs.artifact }}
     steps:
       - name: Resolve library from tag
@@ -82,22 +82,28 @@ jobs:
             ScuroGuardiano.LibC)
               # Packs the platform assemblies of every RID itself; tested by libc.yml.
               kind=project
-              project=LibC/ScuroGuardiano.LibC/ScuroGuardiano.LibC.csproj
+              projects=LibC/ScuroGuardiano.LibC/ScuroGuardiano.LibC.csproj
               artifact=packages
               ;;
             ScuroGuardiano.Ports.Ms)
               # Pure managed library targeting netstandard2.0 + net11.0; tested by ms.yml.
               kind=project
-              project=Ms/ScuroGuardiano.Ports.Ms/ScuroGuardiano.Ports.Ms.csproj
+              projects=Ms/ScuroGuardiano.Ports.Ms/ScuroGuardiano.Ports.Ms.csproj
               artifact=packages
               ;;
             ScuroGuardiano.Slugify)
               # Pure managed library targeting netstandard2.1 + net11.0.
               kind=project
-              project=Slugify/ScuroGuardiano.Slugify/ScuroGuardiano.Slugify.csproj
+              projects=Slugify/ScuroGuardiano.Slugify/ScuroGuardiano.Slugify.csproj
               artifact=packages
               ;;
-            # A single-project library: <Lib>) kind=project; project="<path to .csproj>"; artifact=packages ;;
+            ScuroGuardiano.ChrootFileProvider)
+              # Linux-only openat2 file provider + ASP.NET Core integration (lockstep versioned).
+              kind=project
+              projects="ChrootFileProvider/ScuroGuardiano.ChrootFileProvider/ScuroGuardiano.ChrootFileProvider.csproj ChrootFileProvider/ScuroGuardiano.ChrootFileProvider.AspNetCore/ScuroGuardiano.ChrootFileProvider.AspNetCore.csproj"
+              artifact=packages
+              ;;
+            # Single- or multi-project library: <Lib>) kind=project; projects="<space-separated .csproj paths>"; artifact=packages ;;
             *)
               echo "::error::Releasing '$lib' is not configured in nuget-publish.yml"
               exit 1
@@ -117,7 +123,7 @@ jobs:
             echo "normalized=$normalized"
             echo "prerelease=$([[ -n "$suffix" ]] && echo true || echo false)"
             echo "kind=$kind"
-            echo "project=${project:-}"
+            echo "projects=${projects:-}"
             echo "artifact=$artifact"
           } >> "$GITHUB_OUTPUT"
           echo "::notice::Releasing $lib $version (NuGet: $normalized)"
@@ -146,9 +152,14 @@ jobs:
 
       - name: Pack
         env:
-          PROJECT: ${{ needs.resolve.outputs.project }}
+          PROJECTS: ${{ needs.resolve.outputs.projects }}
           VERSION: ${{ needs.resolve.outputs.version }}
-        run: dotnet pack "$PROJECT" -c Release -p:Version="$VERSION" -o artifacts
+        run: |
+          read -ra project_list <<< "$PROJECTS"
+          (( ${#project_list[@]} > 0 )) || { echo "::error::No projects configured"; exit 1; }
+          for project in "${project_list[@]}"; do
+            dotnet pack "$project" -c Release -p:Version="$VERSION" -o artifacts
+          done
 
       - name: Upload packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
