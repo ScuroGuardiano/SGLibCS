@@ -48,6 +48,11 @@ internal closed class ChrootFileInfoCore : IFileInfo
             ErrnoToException.ThrowErrnoException(-fd);
         }
 
+        // Alright, at this point if my comment isn't outdated we have `O_NONBLOCK` flag set on our file
+        // Which breaks seek, so we need to remove it with fcntl syscall
+        // Should this syscall fail, file will get closed and exception will be thrown
+        RemoveNonBlockFlag(fd);
+
         SafeFileHandle fileHandle = new(fd, true);
         try
         {
@@ -61,6 +66,17 @@ internal closed class ChrootFileInfoCore : IFileInfo
         {
             fileHandle.Dispose();
             throw;
+        }
+    }
+
+    private void RemoveNonBlockFlag(int fd)
+    {
+        int flags = fcntl(fd, F_GETFL);
+        if (flags < 0 || fcntl(fd, F_SETFL, flags & ~O_NONBLOCK) < 0)
+        {
+            var err = errno;
+            close(fd);
+            ErrnoToException.ThrowErrnoException(err);
         }
     }
 }
