@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Builder;
+﻿using System.Diagnostics.CodeAnalysis;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.StaticFiles.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -21,7 +22,7 @@ public static class ChrootFileProviderApplicationBuilderExtensions
         /// <returns>
         /// <see cref="IApplicationBuilder"/> returned from call to <see cref="StaticFileExtensions.UseStaticFiles(IApplicationBuilder, StaticFileOptions)"/>
         /// </returns>
-        public IApplicationBuilder UseChrootStaticFiles(string rootPath, string requestPath)
+        public IApplicationBuilder UseChrootStaticFiles(string rootPath, [StringSyntax("Route")] string requestPath)
         {
             return app.UseChrootStaticFiles(rootPath, requestPath, null);
         }
@@ -42,7 +43,9 @@ public static class ChrootFileProviderApplicationBuilderExtensions
         /// <see cref="SharedOptionsBase.FileProvider"/> and <see cref="SharedOptionsBase.RequestPath"/> are overwritten after
         /// configure action call. In other words, setting them in configure delegate has no effect.
         /// </remarks>
-        public IApplicationBuilder UseChrootStaticFiles(string rootPath, string requestPath, Action<ChrootFileProviderOptions, StaticFileOptions>? configure)
+        public IApplicationBuilder UseChrootStaticFiles(string rootPath,
+            [StringSyntax("Route")] string requestPath,
+            Action<ChrootFileProviderOptions, StaticFileOptions>? configure)
         {
             ArgumentNullException.ThrowIfNull(app);
 
